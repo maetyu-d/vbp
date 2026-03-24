@@ -48,7 +48,8 @@ enum class PatchSource : int
     waveshaper,
     velocity,
     keytrack,
-    count
+    countBase,
+    count = static_cast<int>(countBase) * 2
 };
 
 enum class PatchDestination : int
@@ -88,7 +89,8 @@ enum class PatchDestination : int
     fg4Rise,
     fg4Fall,
     fg4Break,
-    count
+    countBase,
+    count = static_cast<int>(countBase) * 2
 };
 
 struct PatchCable
@@ -99,11 +101,68 @@ struct PatchCable
     juce::Colour colour = juce::Colour(0xfff3a65a);
 };
 
+struct DspPatchCable
+{
+    uint16_t sourceIndex = 0;
+    uint16_t destinationIndex = 0;
+    uint16_t mergedDestinationIndex = 0;
+    float amount = 0.0f;
+    bool secondaryDestination = false;
+};
+
+inline constexpr int patchSourcePrimaryCount = static_cast<int>(PatchSource::countBase);
 inline constexpr int patchSourceCount = static_cast<int>(PatchSource::count);
+inline constexpr int patchDestinationPrimaryCount = static_cast<int>(PatchDestination::countBase);
 inline constexpr int patchDestinationCount = static_cast<int>(PatchDestination::count);
+
+inline bool isSecondaryPatchSource(PatchSource source)
+{
+    return static_cast<int>(source) >= patchSourcePrimaryCount;
+}
+
+inline bool isSecondaryPatchDestination(PatchDestination destination)
+{
+    return static_cast<int>(destination) >= patchDestinationPrimaryCount;
+}
+
+inline PatchSource getBasePatchSource(PatchSource source)
+{
+    const auto index = static_cast<int>(source);
+    return static_cast<PatchSource>(index >= patchSourcePrimaryCount ? index - patchSourcePrimaryCount : index);
+}
+
+inline PatchDestination getBasePatchDestination(PatchDestination destination)
+{
+    const auto index = static_cast<int>(destination);
+    return static_cast<PatchDestination>(index >= patchDestinationPrimaryCount ? index - patchDestinationPrimaryCount : index);
+}
+
+inline PatchSource getSecondaryPatchSource(PatchSource source)
+{
+    return static_cast<PatchSource>(static_cast<int>(getBasePatchSource(source)) + patchSourcePrimaryCount);
+}
+
+inline PatchDestination getSecondaryPatchDestination(PatchDestination destination)
+{
+    return static_cast<PatchDestination>(static_cast<int>(getBasePatchDestination(destination)) + patchDestinationPrimaryCount);
+}
+
+inline DspPatchCable compilePatchCable(const PatchCable& cable)
+{
+    DspPatchCable compiled;
+    compiled.sourceIndex = static_cast<uint16_t>(static_cast<int>(cable.source));
+    compiled.destinationIndex = static_cast<uint16_t>(static_cast<int>(cable.destination));
+    compiled.mergedDestinationIndex = static_cast<uint16_t>(static_cast<int>(getBasePatchDestination(cable.destination)));
+    compiled.amount = cable.amount;
+    compiled.secondaryDestination = isSecondaryPatchDestination(cable.destination);
+    return compiled;
+}
 
 inline juce::String getPatchSourceName(PatchSource source)
 {
+    if (isSecondaryPatchSource(source))
+        return getPatchSourceName(getBasePatchSource(source)) + " II";
+
     switch (source)
     {
         case PatchSource::fg1: return "FG1";
@@ -150,6 +209,7 @@ inline juce::String getPatchSourceName(PatchSource source)
         case PatchSource::waveshaper: return "SHAPER";
         case PatchSource::velocity: return "VELOCITY";
         case PatchSource::keytrack: return "KEYTRACK";
+        case PatchSource::countBase:
         case PatchSource::count: break;
     }
 
@@ -158,6 +218,9 @@ inline juce::String getPatchSourceName(PatchSource source)
 
 inline juce::String getPatchDestinationName(PatchDestination destination)
 {
+    if (isSecondaryPatchDestination(destination))
+        return getPatchDestinationName(getBasePatchDestination(destination)) + " II";
+
     switch (destination)
     {
         case PatchDestination::oscPitch: return "OSC PITCH";
@@ -195,6 +258,7 @@ inline juce::String getPatchDestinationName(PatchDestination destination)
         case PatchDestination::fg4Rise: return "FG4 RISE";
         case PatchDestination::fg4Fall: return "FG4 FALL";
         case PatchDestination::fg4Break: return "FG4 BREAK";
+        case PatchDestination::countBase:
         case PatchDestination::count: break;
     }
 
@@ -210,15 +274,26 @@ public:
         return patches;
     }
 
+    std::vector<DspPatchCable> getCompiledPatches() const
+    {
+        const juce::ScopedLock lock(guard);
+        return compiledPatches;
+    }
+
     void setPatches(std::vector<PatchCable> newPatches)
     {
         const juce::ScopedLock lock(guard);
+        compiledPatches.clear();
+        compiledPatches.reserve(newPatches.size());
+        for (const auto& patch : newPatches)
+            compiledPatches.push_back(compilePatchCable(patch));
         patches = std::move(newPatches);
     }
 
 private:
     mutable juce::CriticalSection guard;
     std::vector<PatchCable> patches;
+    std::vector<DspPatchCable> compiledPatches;
 };
 
 class SharedVisualState

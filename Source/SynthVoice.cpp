@@ -12,6 +12,16 @@ constexpr std::array<float, 6> clockPulsesPerBeat {
     1.0f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f
 };
 
+float sanitizeSample(float value, float fallback = 0.0f) noexcept
+{
+    return std::isfinite(value) ? juce::jlimit(-1.0f, 1.0f, value) : fallback;
+}
+
+float sanitizeControl(float value, float fallback = 0.0f, float minimum = -8.0f, float maximum = 8.0f) noexcept
+{
+    return std::isfinite(value) ? juce::jlimit(minimum, maximum, value) : fallback;
+}
+
 float rateFromCv(float baseRate, float cv)
 {
     return juce::jlimit(0.02f, 40.0f, baseRate * std::pow(2.0f, juce::jlimit(-3.0f, 3.0f, cv * 2.0f)));
@@ -26,6 +36,35 @@ PatchDestination fgTriggerDestination(int index) { return static_cast<PatchDesti
 PatchDestination fgRiseDestination(int index) { return static_cast<PatchDestination>(static_cast<int>(PatchDestination::fg1Rise) + index * 4); }
 PatchDestination fgFallDestination(int index) { return static_cast<PatchDestination>(static_cast<int>(PatchDestination::fg1Fall) + index * 4); }
 PatchDestination fgBreakDestination(int index) { return static_cast<PatchDestination>(static_cast<int>(PatchDestination::fg1Break) + index * 4); }
+
+bool isPulseLikeSource(PatchSource source)
+{
+    switch (getBasePatchSource(source))
+    {
+        case PatchSource::fg1Eor:
+        case PatchSource::fg1Eof:
+        case PatchSource::fg1Eoc:
+        case PatchSource::fg2Eor:
+        case PatchSource::fg2Eof:
+        case PatchSource::fg2Eoc:
+        case PatchSource::fg3Eor:
+        case PatchSource::fg3Eof:
+        case PatchSource::fg3Eoc:
+        case PatchSource::fg4Eor:
+        case PatchSource::fg4Eof:
+        case PatchSource::fg4Eoc:
+        case PatchSource::logicOr:
+        case PatchSource::logicXor:
+        case PatchSource::clock:
+        case PatchSource::clockDiv2:
+        case PatchSource::clockDiv4:
+        case PatchSource::burst:
+            return true;
+
+        default:
+            return false;
+    }
+}
 }
 
 void SynthVoice::SmoothGenerator::prepare(double sampleRateToUse, int seedOffset) noexcept
@@ -218,7 +257,7 @@ void SynthVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int sta
         return;
 
     const auto gain = juce::Decibels::decibelsToGain(getParameter(masterGain, -9.0f));
-    const auto cables = patchState != nullptr ? patchState->getPatches() : std::vector<PatchCable> {};
+    const auto cables = patchState != nullptr ? patchState->getCompiledPatches() : std::vector<DspPatchCable> {};
     const auto detuneSemitones = getParameter(oscDetune, 7.0f);
     const auto fineSemitones = getParameter(ntoFine, 0.0f);
     const auto oscMixBase = getParameter(oscMix, 0.45f);
@@ -237,14 +276,25 @@ void SynthVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int sta
     const auto noiseMixBase = getParameter(noiseMix, 0.0f);
     const auto clockRateIndex = juce::jlimit(0, static_cast<int>(clockPulsesPerBeat.size()) - 1, static_cast<int>(std::lround(getParameter(clockRate, 3.0f))));
     const auto clockSwingAmount = juce::jlimit(0.0f, 0.45f, getParameter(clockSwing, 0.0f));
+    const auto tempoSyncEnabled = getParameter(tempoSync, 1.0f) > 0.5f;
+    const auto blockBpm = transportState != nullptr ? juce::jlimit(20.0f, 300.0f, transportState->bpm.load(std::memory_order_relaxed)) : 120.0f;
+    const auto blockBeatsPerSecond = blockBpm / 60.0f;
 
     for (int i = 0; i < static_cast<int>(generators.size()); ++i)
         generators[static_cast<size_t>(i)].setSettings(loadGeneratorSettings(i));
 
     for (int sample = 0; sample < numSamples; ++sample)
     {
-        const auto destinationValues = buildDestinationValues(cables);
-        const auto bpm = transportState != nullptr ? juce::jlimit(20.0f, 300.0f, transportState->bpm.load(std::memory_order_relaxed)) : 120.0f;
+        const auto mergedDestinations = buildMergedDestinationValues(cables);
+        const auto rawDestinationValuesNeeded = visualState != nullptr && ((visualDecimationCounter + 1) % 64) == 0;
+        const std::array<float, patchDestinationCount>* rawDestinationPtr = nullptr;
+        std::array<float, patchDestinationCount> rawDestinationValues;
+        if (rawDestinationValuesNeeded)
+        {
+            rawDestinationValues = buildRawDestinationValues(cables);
+            rawDestinationPtr = &rawDestinationValues;
+        }
+        const auto bpm = blockBpm;
         const auto pulsesPerBeat = clockPulsesPerBeat[static_cast<size_t>(clockRateIndex)];
         const auto secondsPerPulse = 60.0 / (bpm * pulsesPerBeat);
         const auto swingScale = (clockCount & 1) == 0 ? (1.0 - clockSwingAmount * 0.5) : (1.0 + clockSwingAmount);
@@ -291,15 +341,15 @@ void SynthVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int sta
 
         for (int i = 0; i < static_cast<int>(generators.size()); ++i)
         {
-            const auto triggerValue = destinationValues[static_cast<size_t>(fgTriggerDestination(i))];
+            const auto triggerValue = mergedDestinations[static_cast<size_t>(getBasePatchDestination(fgTriggerDestination(i)))];
             if (triggerValue > 0.2f && previousTriggerInputs[static_cast<size_t>(i)] <= 0.2f)
                 generators[static_cast<size_t>(i)].trigger(juce::jlimit(0.1f, 1.5f, triggerValue));
             previousTriggerInputs[static_cast<size_t>(i)] = triggerValue;
 
             FunctionGenerator::Modulation modulation;
-            modulation.riseCv = destinationValues[static_cast<size_t>(fgRiseDestination(i))];
-            modulation.fallCv = destinationValues[static_cast<size_t>(fgFallDestination(i))];
-            modulation.breakpointCv = destinationValues[static_cast<size_t>(fgBreakDestination(i))] * 0.25f;
+            modulation.riseCv = mergedDestinations[static_cast<size_t>(getBasePatchDestination(fgRiseDestination(i)))];
+            modulation.fallCv = mergedDestinations[static_cast<size_t>(getBasePatchDestination(fgFallDestination(i)))];
+            modulation.breakpointCv = mergedDestinations[static_cast<size_t>(getBasePatchDestination(fgBreakDestination(i)))] * 0.25f;
 
             generatorOutputs[static_cast<size_t>(i)] = generators[static_cast<size_t>(i)].processSample(modulation);
 
@@ -310,20 +360,47 @@ void SynthVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int sta
             updateSourceValue(fgEocSource(i), generatorOutputs[static_cast<size_t>(i)].endOfCycleTrigger);
         }
 
-        const auto smooth1 = smoothGenerators[0].process(syncRateToTempo(rateFromCv(smooth1BaseRate, destinationValues[static_cast<size_t>(PatchDestination::smooth1Rate)])),
+        const auto smooth1RateCv = mergedDestinations[static_cast<size_t>(PatchDestination::smooth1Rate)];
+        const auto smooth2RateCv = mergedDestinations[static_cast<size_t>(PatchDestination::smooth2Rate)];
+        const auto stepped1RateCv = mergedDestinations[static_cast<size_t>(PatchDestination::stepped1Rate)];
+        const auto stepped2RateCv = mergedDestinations[static_cast<size_t>(PatchDestination::stepped2Rate)];
+        const auto syncRate = [tempoSyncEnabled, blockBeatsPerSecond](float freeRateHz) noexcept
+        {
+            if (! tempoSyncEnabled)
+                return freeRateHz;
+
+            const auto targetDuration = 1.0f / juce::jmax(0.02f, freeRateHz);
+            auto bestDivision = noteDivisionsBeats.front();
+            auto bestDistance = std::abs(bestDivision / blockBeatsPerSecond - targetDuration);
+
+            for (const auto division : noteDivisionsBeats)
+            {
+                const auto duration = division / blockBeatsPerSecond;
+                const auto distance = std::abs(duration - targetDuration);
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    bestDivision = division;
+                }
+            }
+
+            return blockBeatsPerSecond / bestDivision;
+        };
+
+        const auto smooth1 = smoothGenerators[0].process(syncRate(rateFromCv(smooth1BaseRate, smooth1RateCv)),
                                                          smooth1BaseSlew);
-        const auto smooth2 = smoothGenerators[1].process(syncRateToTempo(rateFromCv(smooth2BaseRate, destinationValues[static_cast<size_t>(PatchDestination::smooth2Rate)])),
+        const auto smooth2 = smoothGenerators[1].process(syncRate(rateFromCv(smooth2BaseRate, smooth2RateCv)),
                                                          smooth2BaseSlew);
-        const auto stepped1 = steppedGenerators[0].process(syncRateToTempo(rateFromCv(stepped1BaseRate, destinationValues[static_cast<size_t>(PatchDestination::stepped1Rate)])));
-        const auto stepped2 = steppedGenerators[1].process(syncRateToTempo(rateFromCv(stepped2BaseRate, destinationValues[static_cast<size_t>(PatchDestination::stepped2Rate)])));
+        const auto stepped1 = steppedGenerators[0].process(syncRate(rateFromCv(stepped1BaseRate, stepped1RateCv)));
+        const auto stepped2 = steppedGenerators[1].process(syncRate(rateFromCv(stepped2BaseRate, stepped2RateCv)));
 
         updateSourceValue(PatchSource::smooth1, smooth1);
         updateSourceValue(PatchSource::smooth2, smooth2);
         updateSourceValue(PatchSource::stepped1, stepped1);
         updateSourceValue(PatchSource::stepped2, stepped2);
 
-        const auto pitchCv = destinationValues[static_cast<size_t>(PatchDestination::oscPitch)] + generatorOutputs[1].normal * 0.18f;
-        const auto shapeCv = destinationValues[static_cast<size_t>(PatchDestination::oscShape)] + generatorOutputs[3].normal * 0.25f;
+        const auto pitchCv = sanitizeControl(mergedDestinations[static_cast<size_t>(PatchDestination::oscPitch)] + generatorOutputs[1].normal * 0.18f, 0.0f, -4.0f, 4.0f);
+        const auto shapeCv = sanitizeControl(mergedDestinations[static_cast<size_t>(PatchDestination::oscShape)] + generatorOutputs[3].normal * 0.25f, 0.0f, -2.0f, 2.0f);
         const auto harmonic = juce::jlimit(0.0f, 1.0f, ntoShapeBase + shapeCv * 0.5f);
         const auto slope = juce::jlimit(-1.0f, 1.0f, ntoSlopeBase + generatorOutputs[2].normal * 0.18f);
         const auto fmIndex = juce::jlimit(0.0f, 1.0f, ntoFmBase + smooth2 * 0.08f);
@@ -343,9 +420,9 @@ void SynthVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int sta
         const auto waveMix = juce::jlimit(0.0f, 1.0f, oscMixBase + smooth1 * 0.05f);
         bool masterWrapped = false;
         bool slaveWrapped = false;
-        const auto oscFmCv = destinationValues[static_cast<size_t>(PatchDestination::oscFm)];
+        const auto oscFmCv = sanitizeControl(mergedDestinations[static_cast<size_t>(PatchDestination::oscFm)], 0.0f, -3.0f, 3.0f);
         const auto oscA = renderOscillator(freqA, shapeCv, slope, harmonic, fmIndex, 0.0f, waveMix, lastOscBSample + oscFmCv * 0.85f, false, masterWrapped);
-        const auto auxShapeCv = auxMode == 4 ? (shapeCv * 0.42f + destinationValues[static_cast<size_t>(PatchDestination::oscShape)] * 0.18f) : shapeCv;
+        const auto auxShapeCv = auxMode == 4 ? (shapeCv * 0.42f + mergedDestinations[static_cast<size_t>(PatchDestination::oscShape)] * 0.18f) : shapeCv;
         const auto auxHarmonic = auxMode == 4 ? juce::jlimit(0.0f, 1.0f, auxShapeBase + auxShapeCv * 0.55f) : juce::jlimit(0.0f, 1.0f, harmonic * 0.7f);
         const auto auxFm = auxMode == 4 ? juce::jlimit(0.0f, 1.0f, auxFmBase + smooth1 * 0.05f) : 0.0f;
         const auto oscBRaw = renderOscillator(freqB,
@@ -390,43 +467,43 @@ void SynthVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int sta
         const auto sub = std::sin(juce::MathConstants<float>::twoPi * subPhase);
         updateSourceValue(PatchSource::subOsc, sub);
 
-        const auto ring1InputCv = destinationValues[static_cast<size_t>(PatchDestination::ring1Input)];
-        const auto ring2InputCv = destinationValues[static_cast<size_t>(PatchDestination::ring2Input)];
-        const auto ring1 = std::tanh((oscA + ring1InputCv * 0.85f) * oscB * 1.6f);
-        const auto ring2 = std::tanh((oscB + ring2InputCv * 0.85f) * (sub + ring2InputCv * 0.35f) * 1.8f);
+        const auto ring1InputCv = sanitizeControl(mergedDestinations[static_cast<size_t>(PatchDestination::ring1Input)], 0.0f, -2.0f, 2.0f);
+        const auto ring2InputCv = sanitizeControl(mergedDestinations[static_cast<size_t>(PatchDestination::ring2Input)], 0.0f, -2.0f, 2.0f);
+        const auto ring1 = sanitizeSample(std::tanh((oscA + ring1InputCv * 0.85f) * oscB * 1.6f));
+        const auto ring2 = sanitizeSample(std::tanh((oscB + ring2InputCv * 0.85f) * (sub + ring2InputCv * 0.35f) * 1.8f));
         updateSourceValue(PatchSource::ring1, ring1);
         updateSourceValue(PatchSource::ring2, ring2);
 
-        const auto ring1Amt = juce::jlimit(0.0f, 1.0f, ring1Base + destinationValues[static_cast<size_t>(PatchDestination::ring1Mix)] * 0.5f);
-        const auto ring2Amt = juce::jlimit(0.0f, 1.0f, ring2Base + destinationValues[static_cast<size_t>(PatchDestination::ring2Mix)] * 0.5f);
+        const auto ring1Amt = juce::jlimit(0.0f, 1.0f, ring1Base + mergedDestinations[static_cast<size_t>(PatchDestination::ring1Mix)] * 0.5f);
+        const auto ring2Amt = juce::jlimit(0.0f, 1.0f, ring2Base + mergedDestinations[static_cast<size_t>(PatchDestination::ring2Mix)] * 0.5f);
         const auto dry = (oscA * 0.55f) + (oscB * 0.35f);
-        const auto preShape = dry + ring1 * ring1Amt + ring2 * ring2Amt;
+        const auto preShape = sanitizeSample(dry + ring1 * ring1Amt + ring2 * ring2Amt);
         updateSourceValue(PatchSource::preFilter, preShape);
         const auto shaped = processSergeWaveshaper(preShape,
-                                                   destinationValues[static_cast<size_t>(PatchDestination::waveshaperDrive)] + smooth2 * 0.12f,
-                                                   destinationValues[static_cast<size_t>(PatchDestination::waveshaperBias)] + stepped2 * 0.08f,
-                                                   destinationValues[static_cast<size_t>(PatchDestination::waveshaperMix)] + generatorOutputs[3].normal * 0.18f);
+                                                   mergedDestinations[static_cast<size_t>(PatchDestination::waveshaperDrive)] + smooth2 * 0.12f,
+                                                   mergedDestinations[static_cast<size_t>(PatchDestination::waveshaperBias)] + stepped2 * 0.08f,
+                                                   mergedDestinations[static_cast<size_t>(PatchDestination::waveshaperMix)] + generatorOutputs[3].normal * 0.18f);
         const auto aggroShaped = processAggroWaveshaper(shaped,
-                                                        destinationValues[static_cast<size_t>(PatchDestination::waveshaperDrive)] * 0.55f + oscA * 0.18f + ring2 * 0.1f,
-                                                        destinationValues[static_cast<size_t>(PatchDestination::waveshaperBias)] * 0.35f + comparator * 0.16f,
-                                                        destinationValues[static_cast<size_t>(PatchDestination::waveshaperMix)] * 0.3f + stepped1 * 0.09f);
+                                                        mergedDestinations[static_cast<size_t>(PatchDestination::waveshaperDrive)] * 0.55f + oscA * 0.18f + ring2 * 0.1f,
+                                                        mergedDestinations[static_cast<size_t>(PatchDestination::waveshaperBias)] * 0.35f + comparator * 0.16f,
+                                                        mergedDestinations[static_cast<size_t>(PatchDestination::waveshaperMix)] * 0.3f + stepped1 * 0.09f);
         updateSourceValue(PatchSource::waveshaper, aggroShaped);
 
         const auto filtered = processSergeFilter(aggroShaped,
-                                                 destinationValues[static_cast<size_t>(PatchDestination::filterCutoff)] + generatorOutputs[2].normal * 0.2f,
-                                                 destinationValues[static_cast<size_t>(PatchDestination::filterResonance)] + stepped1 * 0.08f,
-                                                 destinationValues[static_cast<size_t>(PatchDestination::filterPing)] + generatorOutputs[0].endOfCycleTrigger * 0.35f + stepped2 * 0.05f,
-                                                 destinationValues[static_cast<size_t>(PatchDestination::filterDrive)]);
+                                                 mergedDestinations[static_cast<size_t>(PatchDestination::filterCutoff)] + generatorOutputs[2].normal * 0.2f,
+                                                 mergedDestinations[static_cast<size_t>(PatchDestination::filterResonance)] + stepped1 * 0.08f,
+                                                 mergedDestinations[static_cast<size_t>(PatchDestination::filterPing)] + generatorOutputs[0].endOfCycleTrigger * 0.35f + stepped2 * 0.05f,
+                                                 mergedDestinations[static_cast<size_t>(PatchDestination::filterDrive)]);
         updateSourceValue(PatchSource::filterOut, filtered);
 
-        const auto ampCv = juce::jlimit(0.0f, 1.5f, 0.25f + destinationValues[static_cast<size_t>(PatchDestination::ampLevel)] + generatorOutputs[0].normal);
-        const auto value = filtered * ampEnvelope.getNextSample() * ampCv * gain;
+        const auto ampCv = juce::jlimit(0.0f, 1.5f, 0.25f + mergedDestinations[static_cast<size_t>(PatchDestination::ampLevel)] + generatorOutputs[0].normal);
+        auto value = sanitizeSample(filtered * ampEnvelope.getNextSample() * ampCv * gain);
 
         for (int channel = 0; channel < outputBuffer.getNumChannels(); ++channel)
             outputBuffer.addSample(channel, startSample + sample, value);
 
-        if (visualState != nullptr && (++visualDecimationCounter % 32) == 0)
-            pushVisualFrame(destinationValues);
+        if (visualState != nullptr && (++visualDecimationCounter % 64) == 0)
+            pushVisualFrame(rawDestinationPtr);
         lastSourceValues = sourceValues;
     }
 
@@ -464,14 +541,35 @@ FunctionGenerator::Settings SynthVoice::loadGeneratorSettings(int generatorIndex
     return settings;
 }
 
-std::array<float, patchDestinationCount> SynthVoice::buildDestinationValues(const std::vector<PatchCable>& cables) const noexcept
+std::array<float, patchDestinationPrimaryCount> SynthVoice::buildMergedDestinationValues(const std::vector<DspPatchCable>& cables) const noexcept
+{
+    std::array<float, patchDestinationPrimaryCount> destinations {};
+
+    for (const auto& cable : cables)
+    {
+        const auto sourceIndex = static_cast<size_t>(cable.sourceIndex);
+        const auto destinationIndex = static_cast<size_t>(cable.mergedDestinationIndex);
+        if (sourceIndex >= lastSourceValues.size() || destinationIndex >= destinations.size())
+            continue;
+
+        const auto sourceValue = lastSourceValues[sourceIndex] * cable.amount;
+        if (cable.secondaryDestination)
+            destinations[destinationIndex] += std::tanh(sourceValue * 1.35f) * 0.85f;
+        else
+            destinations[destinationIndex] += sourceValue;
+    }
+
+    return destinations;
+}
+
+std::array<float, patchDestinationCount> SynthVoice::buildRawDestinationValues(const std::vector<DspPatchCable>& cables) const noexcept
 {
     std::array<float, patchDestinationCount> destinations {};
 
     for (const auto& cable : cables)
     {
-        const auto sourceIndex = static_cast<size_t>(cable.source);
-        const auto destinationIndex = static_cast<size_t>(cable.destination);
+        const auto sourceIndex = static_cast<size_t>(cable.sourceIndex);
+        const auto destinationIndex = static_cast<size_t>(cable.destinationIndex);
         if (sourceIndex < lastSourceValues.size() && destinationIndex < destinations.size())
             destinations[destinationIndex] += lastSourceValues[sourceIndex] * cable.amount;
     }
@@ -479,9 +577,42 @@ std::array<float, patchDestinationCount> SynthVoice::buildDestinationValues(cons
     return destinations;
 }
 
+float SynthVoice::transformSecondarySourceValue(PatchSource source, float value) const noexcept
+{
+    if (isPulseLikeSource(source))
+        return value > 0.2f ? 1.0f : 0.0f;
+
+    const auto shaped = std::tanh(value * 1.7f);
+    const auto base = getBasePatchSource(source);
+
+    switch (base)
+    {
+        case PatchSource::noise:
+        case PatchSource::oscA:
+        case PatchSource::oscB:
+        case PatchSource::subOsc:
+        case PatchSource::preFilter:
+        case PatchSource::filterOut:
+        case PatchSource::ring1:
+        case PatchSource::ring2:
+        case PatchSource::waveshaper:
+            return juce::jlimit(-1.0f, 1.0f, shaped * 0.75f + std::sin(value * juce::MathConstants<float>::pi) * 0.35f);
+
+        default:
+            return juce::jlimit(-1.0f, 1.0f, shaped);
+    }
+}
+
 void SynthVoice::updateSourceValue(PatchSource source, float value) noexcept
 {
-    sourceValues[static_cast<size_t>(source)] = value;
+    const auto index = static_cast<size_t>(source);
+    sourceValues[index] = value;
+
+    if (! isSecondaryPatchSource(source))
+    {
+        const auto secondaryIndex = index + static_cast<size_t>(patchSourcePrimaryCount);
+        sourceValues[secondaryIndex] = transformSecondarySourceValue(source, value);
+    }
 }
 
 float SynthVoice::renderOscillator(float frequencyHz, float shapeMod, float slope, float harmonic, float fmAmount, float phaseOffset, float waveMix, float modulationSample, bool hardSync, bool& wrapped) noexcept
@@ -489,11 +620,15 @@ float SynthVoice::renderOscillator(float frequencyHz, float shapeMod, float slop
     auto& phase = phaseOffset == 0.0f ? phaseA : phaseB;
     wrapped = false;
 
+    frequencyHz = std::isfinite(frequencyHz) ? juce::jlimit(1.0f, static_cast<float>(sampleRate) * 0.45f, frequencyHz) : 220.0f;
+    modulationSample = sanitizeControl(modulationSample, 0.0f, -4.0f, 4.0f);
+    fmAmount = juce::jlimit(0.0f, 1.0f, std::isfinite(fmAmount) ? fmAmount : 0.0f);
+
     if (hardSync)
         phase = 0.0f;
 
-    const auto fmPhaseOffset = modulationSample * fmAmount * 0.22f;
-    phase += (frequencyHz / static_cast<float>(sampleRate)) * (1.0f + fmPhaseOffset);
+    const auto fmPhaseOffset = juce::jlimit(-0.9f, 2.0f, modulationSample * fmAmount * 0.22f);
+    phase += (frequencyHz / static_cast<float>(sampleRate)) * juce::jlimit(0.02f, 3.0f, 1.0f + fmPhaseOffset);
 
     while (phase >= 1.0f)
     {
@@ -522,7 +657,7 @@ float SynthVoice::renderOscillator(float frequencyHz, float shapeMod, float slop
     const auto ntoish = variableCore * (1.0f - std::abs(shapeMod) * 0.15f)
                       + pulse * shapeMod * 0.33f
                       + saw * harmonic * 0.28f;
-    return std::tanh(ntoish * (1.15f + harmonic * 0.7f));
+    return sanitizeSample(std::tanh(ntoish * (1.15f + harmonic * 0.7f)));
 }
 
 float SynthVoice::renderAuxOscillator(float baseSample, float shapeMod, float harmonic, float noiseAmount) noexcept
@@ -537,12 +672,12 @@ float SynthVoice::renderAuxOscillator(float baseSample, float shapeMod, float ha
 
     switch (mode)
     {
-        case 1: return std::tanh((pulse * 0.85f + saw * 0.25f) * 1.2f);
-        case 2: return std::tanh((folded * 0.8f + saw * 0.35f) * (1.1f + harmonic));
-        case 3: return juce::jmap(noiseAmount, baseSample * 0.35f, noise);
+        case 1: return sanitizeSample(std::tanh((pulse * 0.85f + saw * 0.25f) * 1.2f));
+        case 2: return sanitizeSample(std::tanh((folded * 0.8f + saw * 0.35f) * (1.1f + harmonic)));
+        case 3: return sanitizeSample(juce::jmap(noiseAmount, baseSample * 0.35f, noise));
         case 4:
         case 0:
-        default: return baseSample;
+        default: return sanitizeSample(baseSample);
     }
 }
 
@@ -566,7 +701,7 @@ float SynthVoice::processSergeWaveshaper(float input, float driveCv, float biasC
     else if (mode == 2)
         sergeish = rectify;
 
-    return juce::jmap(mix, input, sergeish);
+    return sanitizeSample(juce::jmap(mix, input, sergeish));
 }
 
 float SynthVoice::processAggroWaveshaper(float input, float driveCv, float biasCv, float mixCv) noexcept
@@ -588,11 +723,19 @@ float SynthVoice::processAggroWaveshaper(float input, float driveCv, float biasC
         aggressive = juce::jlimit(-1.0f, 1.0f, folded * 0.58f + diode * 0.67f + splat * 0.42f);
 
     aggressive = std::tanh(aggressive * (1.2f + mix * 0.9f));
-    return juce::jmap(mix, input, aggressive);
+    return sanitizeSample(juce::jmap(mix, input, aggressive));
 }
 
 float SynthVoice::processSergeFilter(float input, float cutoffCv, float resonanceCv, float pingCv, float driveCv) noexcept
 {
+    if (! std::isfinite(lp) || ! std::isfinite(bp) || ! std::isfinite(pingEnergy) || ! std::isfinite(previousFilterOutput))
+    {
+        lp = 0.0f;
+        bp = 0.0f;
+        pingEnergy = 0.0f;
+        previousFilterOutput = 0.0f;
+    }
+
     const auto cutoffBase = getParameter(filterBase, 1200.0f);
     const auto resonanceBase = getParameter(resonance, 0.55f);
     const auto drive = juce::jlimit(0.35f, 4.5f, getParameter(filterDrive, 1.6f) + driveCv);
@@ -601,7 +744,7 @@ float SynthVoice::processSergeFilter(float input, float cutoffCv, float resonanc
     if (pingCv > 0.05f)
         pingEnergy += juce::jlimit(0.0f, 1.0f, pingCv);
 
-    pingEnergy *= juce::jlimit(0.7f, 0.9995f, pingDecay);
+    pingEnergy = juce::jlimit(0.0f, 4.0f, pingEnergy * juce::jlimit(0.7f, 0.9995f, pingDecay));
 
     const auto cutoffHz = juce::jlimit(18.0f, 16000.0f, cutoffBase * std::pow(2.0f, juce::jlimit(-5.0f, 5.0f, cutoffCv * 3.0f)));
     const auto normalized = juce::jlimit(0.005f, 0.92f, 2.0f * std::sin(juce::MathConstants<float>::pi * cutoffHz / static_cast<float>(sampleRate)));
@@ -611,8 +754,10 @@ float SynthVoice::processSergeFilter(float input, float cutoffCv, float resonanc
     lp += normalized * bp;
     const auto high = driven - lp - (resonanceValue * bp);
     bp += normalized * high;
+    lp = sanitizeControl(lp, 0.0f, -6.0f, 6.0f);
+    bp = sanitizeControl(bp, 0.0f, -6.0f, 6.0f);
 
-    previousFilterOutput = std::tanh((lp + bp * 0.22f) * 1.4f);
+    previousFilterOutput = sanitizeSample(std::tanh((lp + bp * 0.22f) * 1.4f));
     return previousFilterOutput;
 }
 
@@ -627,7 +772,7 @@ bool SynthVoice::areGeneratorsActive() const noexcept
     return false;
 }
 
-void SynthVoice::pushVisualFrame(const std::array<float, patchDestinationCount>& destinationValues) noexcept
+void SynthVoice::pushVisualFrame(const std::array<float, patchDestinationCount>* rawDestinationValues) noexcept
 {
     if (visualState == nullptr)
         return;
@@ -641,11 +786,14 @@ void SynthVoice::pushVisualFrame(const std::array<float, patchDestinationCount>&
         visualState->sourceLevels[i].store(next, std::memory_order_relaxed);
     }
 
-    for (size_t i = 0; i < destinationValues.size(); ++i)
+    if (rawDestinationValues != nullptr)
     {
-        const auto current = visualState->destinationLevels[i].load(std::memory_order_relaxed);
-        const auto next = juce::jmax(current * decay, std::abs(destinationValues[i]));
-        visualState->destinationLevels[i].store(next, std::memory_order_relaxed);
+        for (size_t i = 0; i < rawDestinationValues->size(); ++i)
+        {
+            const auto current = visualState->destinationLevels[i].load(std::memory_order_relaxed);
+            const auto next = juce::jmax(current * decay, std::abs((*rawDestinationValues)[i]));
+            visualState->destinationLevels[i].store(next, std::memory_order_relaxed);
+        }
     }
 
     for (size_t i = 0; i < generators.size(); ++i)

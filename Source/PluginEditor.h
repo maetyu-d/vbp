@@ -37,8 +37,11 @@ public:
     {
         juce::String name;
         juce::Point<float> position;
+        juce::Rectangle<float> labelBounds;
+        juce::Justification labelJustification { juce::Justification::centredLeft };
         juce::Colour colour;
         bool isSource = true;
+        bool isSecondary = false;
         int index = 0;
     };
 
@@ -56,6 +59,7 @@ public:
 
     void setCables(std::vector<PatchCable> newCables);
     void setVisualState(SharedVisualState* newVisualState) noexcept;
+    void setSwapLanes(bool shouldSwap) noexcept;
     const std::vector<PatchCable>& getCables() const noexcept { return cables; }
     int getSelectedCableIndex() const noexcept { return selectedCableIndex; }
     float getSelectedCableAmount() const noexcept;
@@ -68,7 +72,9 @@ public:
     void resized() override;
     void mouseDown(const juce::MouseEvent& event) override;
     void mouseDrag(const juce::MouseEvent& event) override;
+    void mouseMove(const juce::MouseEvent& event) override;
     void mouseUp(const juce::MouseEvent& event) override;
+    void mouseExit(const juce::MouseEvent& event) override;
 
 private:
     std::optional<Port> hitTestPort(juce::Point<float> position, bool sources) const;
@@ -83,9 +89,11 @@ private:
     std::vector<Section> sourceSections;
     std::vector<Section> destinationSections;
     std::optional<Port> dragSource;
+    std::optional<Port> hoveredPort;
     juce::Point<float> dragPosition;
     int selectedCableIndex = -1;
     SharedVisualState* visualState = nullptr;
+    bool swapLanes = false;
 };
 
 class VariableBreakpointSynthAudioProcessorEditor : public juce::AudioProcessorEditor,
@@ -153,6 +161,7 @@ private:
     juce::Label presetLabel;
     juce::ComboBox presetBox;
     juce::TextButton removeCableButton { "Remove Cable" };
+    juce::TextButton swapLanesButton { "Swap Lanes" };
 
     std::unique_ptr<SliderAttachment> gainAttachment, mixAttachment, detuneAttachment, ntoFineAttachment, ntoShapeAttachment, ntoSlopeAttachment, ntoFmAttachment, noiseMixAttachment, auxTuneAttachment, auxFineAttachment, auxShapeAttachment, auxFmAttachment, clockSwingAttachment, filterAttachment, resonanceAttachment, driveAttachment, pingAttachment, shaperDriveAttachment, shaperBiasAttachment, shaperMixAttachment, aggroDriveAttachment, aggroBiasAttachment, aggroMixAttachment, ring1Attachment, ring2Attachment, smooth1Attachment, smooth2Attachment, stepped1Attachment, stepped2Attachment;
     std::unique_ptr<ComboBoxAttachment> shaperModeAttachment, aggroModeAttachment, auxOscModeAttachment, clockRateAttachment;

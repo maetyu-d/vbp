@@ -7,37 +7,31 @@ juce::String fgId(int generatorIndex, const juce::String& suffix)
     return "fg" + juce::String(generatorIndex) + suffix;
 }
 
-juce::Colour shellBlue() { return juce::Colour(0xff0d1114); }
-juce::Colour shellBlueDark() { return juce::Colour(0xff161d22); }
-juce::Colour panelBlue2() { return juce::Colour(0xff1a2329); }
-juce::Colour lineBlue() { return juce::Colour(0xff40535d); }
-juce::Colour ink() { return juce::Colour(0xffdbe7e4); }
-juce::Colour accentIce() { return juce::Colour(0xff8ac2d8); }
-juce::Colour accentMint() { return juce::Colour(0xff87c7aa); }
-juce::Colour accentAmber() { return juce::Colour(0xffd1ab6c); }
+juce::Colour shellBlue() { return juce::Colour(0xff0b0f12); }
+juce::Colour shellBlueDark() { return juce::Colour(0xff13191d); }
+juce::Colour panelBlue2() { return juce::Colour(0xff20292d); }
+juce::Colour lineBlue() { return juce::Colour(0xff4a5c61); }
+juce::Colour ink() { return juce::Colour(0xffd8e3cf); }
+juce::Colour accentIce() { return juce::Colour(0xff86bdd0); }
+juce::Colour accentMint() { return juce::Colour(0xff87c08f); }
+juce::Colour accentAmber() { return juce::Colour(0xffd8ad61); }
 juce::Colour cablePink() { return juce::Colour(0xffd96f9f); }
 juce::Colour cableOrange() { return juce::Colour(0xffd78f57); }
 juce::Colour cableYellow() { return juce::Colour(0xffd7bc64); }
 
 void drawModuleFrame(juce::Graphics& g, juce::Rectangle<float> bounds, const juce::String& title)
 {
-    juce::ColourGradient fill(panelBlue2().brighter(0.08f), bounds.getTopLeft(),
-                              shellBlueDark(), bounds.getBottomLeft(), false);
-    g.setGradientFill(fill);
-    g.fillRoundedRectangle(bounds, 9.0f);
-    g.setColour(accentMint().withAlpha(0.035f));
-    g.fillRoundedRectangle(bounds.reduced(1.0f), 8.0f);
-    g.setColour(juce::Colours::black.withAlpha(0.28f));
-    g.drawRoundedRectangle(bounds.translated(0.0f, 1.0f), 9.0f, 1.1f);
-    g.setColour(juce::Colours::white.withAlpha(0.08f));
-    g.drawLine(bounds.getX() + 10.0f, bounds.getY() + 10.0f, bounds.getRight() - 10.0f, bounds.getY() + 10.0f, 0.8f);
-    g.setColour(accentMint().withAlpha(0.24f));
-    g.drawRoundedRectangle(bounds, 9.0f, 0.9f);
+    g.setColour(panelBlue2());
+    g.fillRoundedRectangle(bounds, 8.0f);
+    g.setColour(shellBlueDark().brighter(0.08f));
+    g.drawRoundedRectangle(bounds.reduced(0.5f), 8.0f, 1.0f);
+    g.setColour(accentMint().withAlpha(0.12f));
+    g.drawRoundedRectangle(bounds.reduced(2.5f), 6.0f, 0.8f);
 
     auto titleBar = bounds.removeFromTop(22.0f);
     if (title.isNotEmpty())
     {
-        g.setColour(ink().withAlpha(0.76f));
+        g.setColour(ink().withAlpha(0.82f));
         g.setFont(juce::FontOptions(10.5f, juce::Font::bold));
         g.drawText(title, titleBar.toNearestInt().reduced(8, 1), juce::Justification::centredLeft);
     }
@@ -210,6 +204,16 @@ void PatchBayComponent::setVisualState(SharedVisualState* newVisualState) noexce
     visualState = newVisualState;
 }
 
+void PatchBayComponent::setSwapLanes(bool shouldSwap) noexcept
+{
+    if (swapLanes == shouldSwap)
+        return;
+
+    swapLanes = shouldSwap;
+    rebuildPorts();
+    repaint();
+}
+
 void PatchBayComponent::setCables(std::vector<PatchCable> newCables)
 {
     cables = std::move(newCables);
@@ -268,28 +272,24 @@ void PatchBayComponent::paint(juce::Graphics& g)
 
     for (const auto& section : sourceSections)
     {
-        juce::ColourGradient sectionFill(shellBlueDark().brighter(0.08f), section.bounds.getTopLeft(),
-                                         shellBlueDark().darker(0.12f), section.bounds.getBottomLeft(), false);
-        g.setGradientFill(sectionFill);
-        g.fillRoundedRectangle(section.bounds, 12.0f);
-        g.setColour(accentMint().withAlpha(0.22f));
-        g.drawRoundedRectangle(section.bounds, 12.0f, 0.8f);
+        g.setColour(shellBlueDark().brighter(0.02f));
+        g.fillEllipse(section.bounds);
+        g.setColour(lineBlue().withAlpha(0.55f));
+        g.drawEllipse(section.bounds, 1.0f);
         g.setColour(ink().withAlpha(0.82f));
         g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
-        g.drawText(section.name, section.bounds.toNearestInt().reduced(12, 8).removeFromTop(12), juce::Justification::left);
+        g.drawText(section.name, section.bounds.toNearestInt().reduced(10, 10).removeFromTop(16), juce::Justification::centredTop);
     }
 
     for (const auto& section : destinationSections)
     {
-        juce::ColourGradient sectionFill(shellBlueDark().brighter(0.08f), section.bounds.getTopLeft(),
-                                         shellBlueDark().darker(0.12f), section.bounds.getBottomLeft(), false);
-        g.setGradientFill(sectionFill);
-        g.fillRoundedRectangle(section.bounds, 12.0f);
-        g.setColour(accentMint().withAlpha(0.22f));
-        g.drawRoundedRectangle(section.bounds, 12.0f, 0.8f);
+        g.setColour(shellBlueDark().brighter(0.02f));
+        g.fillEllipse(section.bounds);
+        g.setColour(lineBlue().withAlpha(0.55f));
+        g.drawEllipse(section.bounds, 1.0f);
         g.setColour(ink().withAlpha(0.82f));
         g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
-        g.drawText(section.name, section.bounds.toNearestInt().reduced(12, 8).removeFromTop(12), juce::Justification::right);
+        g.drawText(section.name, section.bounds.toNearestInt().reduced(10, 10).removeFromTop(16), juce::Justification::centredTop);
     }
 
     for (size_t i = 0; i < cables.size(); ++i)
@@ -304,10 +304,13 @@ void PatchBayComponent::paint(juce::Graphics& g)
         cablePath.startNewSubPath(start);
         cablePath.cubicTo(start.translated(bend, 0.0f), end.translated(-bend, 0.0f), end);
 
-        g.setColour(juce::Colours::black.withAlpha(i == static_cast<size_t>(selectedCableIndex) ? 0.28f : 0.16f));
-        g.strokePath(cablePath, juce::PathStrokeType(i == static_cast<size_t>(selectedCableIndex) ? 5.0f : 3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        g.setColour(i == static_cast<size_t>(selectedCableIndex) ? cable.colour.withMultipliedAlpha(0.92f) : cable.colour.withMultipliedAlpha(0.58f));
-        g.strokePath(cablePath, juce::PathStrokeType(i == static_cast<size_t>(selectedCableIndex) ? 2.7f : 1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        const auto isSelected = i == static_cast<size_t>(selectedCableIndex);
+        const auto isSecondaryRoute = isSecondaryPatchSource(cable.source) || isSecondaryPatchDestination(cable.destination);
+        g.setColour(juce::Colours::black.withAlpha(isSelected ? 0.3f : (isSecondaryRoute ? 0.1f : 0.16f)));
+        g.strokePath(cablePath, juce::PathStrokeType(isSelected ? 5.72f : (isSecondaryRoute ? 2.64f : 3.3f), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour(isSelected ? cable.colour.withMultipliedAlpha(0.96f)
+                               : cable.colour.withMultipliedAlpha(isSecondaryRoute ? 0.42f : 0.62f));
+        g.strokePath(cablePath, juce::PathStrokeType(isSelected ? 3.19f : (isSecondaryRoute ? 1.43f : 2.09f), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
 
     if (dragSource.has_value())
@@ -319,9 +322,9 @@ void PatchBayComponent::paint(juce::Graphics& g)
         dragCable.startNewSubPath(start);
         dragCable.cubicTo(start.translated(bend, 0.0f), end.translated(-bend, 0.0f), end);
         g.setColour(juce::Colours::black.withAlpha(0.22f));
-        g.strokePath(dragCable, juce::PathStrokeType(4.2f));
+        g.strokePath(dragCable, juce::PathStrokeType(4.62f));
         g.setColour(dragSource->colour.withMultipliedAlpha(0.88f));
-        g.strokePath(dragCable, juce::PathStrokeType(2.4f));
+        g.strokePath(dragCable, juce::PathStrokeType(2.64f));
     }
 
     g.setFont(juce::FontOptions(8.5f, juce::Font::plain));
@@ -330,13 +333,32 @@ void PatchBayComponent::paint(juce::Graphics& g)
         const auto level = visualState != nullptr ? visualState->sourceLevels[static_cast<size_t>(port.index)].load(std::memory_order_relaxed) : 0.0f;
         g.setColour(port.colour.withMultipliedAlpha(0.12f + juce::jlimit(0.0f, 0.26f, level)));
         if (level > 0.02f)
-            g.fillEllipse(juce::Rectangle<float>(18.0f, 18.0f).withCentre(port.position));
+            g.fillEllipse(juce::Rectangle<float>(16.0f, 16.0f).withCentre(port.position));
         g.setColour(juce::Colours::black.withAlpha(0.28f));
-        g.fillEllipse(juce::Rectangle<float>(11.0f, 11.0f).withCentre(port.position.translated(0.0f, 0.6f)));
-        g.setColour(port.colour.withMultipliedAlpha(0.95f));
-        g.fillEllipse(juce::Rectangle<float>(8.6f, 8.6f).withCentre(port.position));
-        g.setColour(ink().withAlpha(0.82f));
-        g.drawText(port.name, juce::Rectangle<int>(static_cast<int>(port.position.x + 12.0f), static_cast<int>(port.position.y - 6.0f), 124, 12), juce::Justification::left);
+        g.fillEllipse(juce::Rectangle<float>(10.0f, 10.0f).withCentre(port.position.translated(0.0f, 0.5f)));
+        if (port.isSecondary)
+        {
+            g.setColour(port.colour.withMultipliedAlpha(0.92f));
+            g.drawEllipse(juce::Rectangle<float>(8.0f, 8.0f).withCentre(port.position), 1.0f);
+        }
+        else
+        {
+            g.setColour(port.colour.withMultipliedAlpha(0.95f));
+            g.fillEllipse(juce::Rectangle<float>(8.0f, 8.0f).withCentre(port.position));
+        }
+        if (! port.isSecondary)
+        {
+            const auto shouldShowLabel = hoveredPort.has_value()
+                                      && hoveredPort->isSource
+                                      && getBasePatchSource(static_cast<PatchSource>(hoveredPort->index)) == static_cast<PatchSource>(port.index);
+            if (shouldShowLabel)
+            {
+                g.setColour(shellBlueDark().withAlpha(0.94f));
+                g.fillRoundedRectangle(port.labelBounds.expanded(5.0f, 3.0f), 7.0f);
+                g.setColour(ink().withAlpha(0.9f));
+                g.drawText(port.name, port.labelBounds.toNearestInt(), port.labelJustification);
+            }
+        }
     }
 
     for (const auto& port : destinationPorts)
@@ -344,13 +366,32 @@ void PatchBayComponent::paint(juce::Graphics& g)
         const auto level = visualState != nullptr ? visualState->destinationLevels[static_cast<size_t>(port.index)].load(std::memory_order_relaxed) : 0.0f;
         g.setColour(port.colour.withMultipliedAlpha(0.12f + juce::jlimit(0.0f, 0.26f, level)));
         if (level > 0.02f)
-            g.fillEllipse(juce::Rectangle<float>(18.0f, 18.0f).withCentre(port.position));
+            g.fillEllipse(juce::Rectangle<float>(16.0f, 16.0f).withCentre(port.position));
         g.setColour(juce::Colours::black.withAlpha(0.28f));
-        g.fillEllipse(juce::Rectangle<float>(11.0f, 11.0f).withCentre(port.position.translated(0.0f, 0.6f)));
-        g.setColour(port.colour.withMultipliedAlpha(0.95f));
-        g.fillEllipse(juce::Rectangle<float>(8.6f, 8.6f).withCentre(port.position));
-        g.setColour(ink().withAlpha(0.82f));
-        g.drawText(port.name, juce::Rectangle<int>(static_cast<int>(port.position.x - 136.0f), static_cast<int>(port.position.y - 6.0f), 124, 12), juce::Justification::right);
+        g.fillEllipse(juce::Rectangle<float>(10.0f, 10.0f).withCentre(port.position.translated(0.0f, 0.5f)));
+        if (port.isSecondary)
+        {
+            g.setColour(port.colour.withMultipliedAlpha(0.92f));
+            g.drawEllipse(juce::Rectangle<float>(8.0f, 8.0f).withCentre(port.position), 1.0f);
+        }
+        else
+        {
+            g.setColour(port.colour.withMultipliedAlpha(0.95f));
+            g.fillEllipse(juce::Rectangle<float>(8.0f, 8.0f).withCentre(port.position));
+        }
+        if (! port.isSecondary)
+        {
+            const auto shouldShowLabel = hoveredPort.has_value()
+                                      && ! hoveredPort->isSource
+                                      && getBasePatchDestination(static_cast<PatchDestination>(hoveredPort->index)) == static_cast<PatchDestination>(port.index);
+            if (shouldShowLabel)
+            {
+                g.setColour(shellBlueDark().withAlpha(0.94f));
+                g.fillRoundedRectangle(port.labelBounds.expanded(5.0f, 3.0f), 7.0f);
+                g.setColour(ink().withAlpha(0.9f));
+                g.drawText(port.name, port.labelBounds.toNearestInt(), port.labelJustification);
+            }
+        }
     }
 }
 
@@ -382,6 +423,21 @@ void PatchBayComponent::mouseDrag(const juce::MouseEvent& event)
     }
 }
 
+void PatchBayComponent::mouseMove(const juce::MouseEvent& event)
+{
+    auto newHovered = hitTestPort(event.position, true);
+    if (! newHovered.has_value())
+        newHovered = hitTestPort(event.position, false);
+
+    const auto changed = (! hoveredPort.has_value() != ! newHovered.has_value())
+                      || (hoveredPort.has_value() && newHovered.has_value()
+                          && (hoveredPort->index != newHovered->index || hoveredPort->isSource != newHovered->isSource));
+    hoveredPort = newHovered;
+
+    if (changed)
+        repaint();
+}
+
 void PatchBayComponent::mouseUp(const juce::MouseEvent& event)
 {
     if (dragSource.has_value())
@@ -402,6 +458,15 @@ void PatchBayComponent::mouseUp(const juce::MouseEvent& event)
 
     dragSource.reset();
     repaint();
+}
+
+void PatchBayComponent::mouseExit(const juce::MouseEvent&)
+{
+    if (hoveredPort.has_value())
+    {
+        hoveredPort.reset();
+        repaint();
+    }
 }
 
 std::optional<PatchBayComponent::Port> PatchBayComponent::hitTestPort(juce::Point<float> position, bool sources) const
@@ -432,60 +497,109 @@ int PatchBayComponent::hitTestCable(juce::Point<float> position) const
 
 void PatchBayComponent::rebuildPorts()
 {
-    sourcePorts.clear();
-    destinationPorts.clear();
+    sourcePorts.assign(static_cast<size_t>(patchSourceCount), {});
+    destinationPorts.assign(static_cast<size_t>(patchDestinationCount), {});
     sourceSections.clear();
     destinationSections.clear();
 
     const auto groupsTop = 14.0f;
-    const auto groupsBottom = static_cast<float>(getHeight() - 12);
-    const auto leftX = 20.0f;
-    const auto rightX = static_cast<float>(getWidth() - 164);
-    const auto gap = 12.0f;
+    const auto groupsBottom = static_cast<float>(getHeight() - 14);
+    const auto leftX = 30.0f;
+    const auto rightX = static_cast<float>(getWidth() - 152.0f);
+    const auto gap = 16.0f;
 
     auto layoutGroups = [groupsTop, groupsBottom, gap](const std::vector<PatchGroup>& groups,
-                                                        float sectionX,
-                                                        bool isSource,
-                                                        std::vector<Port>& ports,
-                                                        std::vector<Section>& sections)
+                                                       float sectionX,
+                                                       bool isSource,
+                                                       std::vector<Port>& ports,
+                                                       std::vector<Section>& sections,
+                                                       bool shouldSwap)
     {
+        constexpr float sectionWidth = 124.0f;
+        constexpr float labelDistance = 18.0f;
+        constexpr float laneAngularOffset = 0.11f;
         float totalWeight = 0.0f;
         for (const auto& group : groups)
-            totalWeight += static_cast<float>(group.indices.size()) * 1.45f + 1.2f;
+            totalWeight += static_cast<float>(group.indices.size()) * 1.55f + 1.3f;
 
         auto y = groupsTop;
         const auto availableHeight = groupsBottom - groupsTop - gap * static_cast<float>(juce::jmax(0, static_cast<int>(groups.size()) - 1));
 
         for (const auto& group : groups)
         {
-            const auto weight = static_cast<float>(group.indices.size()) * 1.45f + 1.2f;
-            const auto height = availableHeight * (weight / totalWeight) * 0.98f;
-            juce::Rectangle<float> sectionBounds(sectionX, y, 140.0f, height);
+            const auto weight = static_cast<float>(group.indices.size()) * 1.55f + 1.3f;
+            const auto height = availableHeight * (weight / totalWeight) * 0.985f;
+            const auto diameter = juce::jmin(sectionWidth, height);
+            const auto xOffset = isSource ? 0.0f : sectionWidth - diameter;
+            juce::Rectangle<float> sectionBounds(sectionX + xOffset, y + (height - diameter) * 0.5f, diameter, diameter);
             sections.push_back({ group.name, sectionBounds, isSource });
 
-            const auto topPadding = 22.0f;
-            const auto minPortSpacing = 15.0f;
-            const auto naturalSpacing = (height - topPadding - 12.0f) / static_cast<float>(juce::jmax(1, static_cast<int>(group.indices.size())));
-            const auto portSpacing = juce::jmax(minPortSpacing, naturalSpacing);
-            const auto clusterHeight = portSpacing * static_cast<float>(juce::jmax(1, static_cast<int>(group.indices.size()) - 1));
-            const auto startY = y + topPadding + juce::jmax(0.0f, ((height - topPadding - 12.0f) - clusterHeight) * 0.5f);
+            const auto centre = sectionBounds.getCentre();
+            const auto portRadius = diameter * 0.42f;
+            const auto logicalCount = juce::jmax(1, static_cast<int>(group.indices.size()));
             for (int i = 0; i < static_cast<int>(group.indices.size()); ++i)
             {
-                const auto index = group.indices[static_cast<size_t>(i)];
-                const auto portY = startY + portSpacing * static_cast<float>(i);
-                ports.push_back({ isSource ? getPatchSourceName(static_cast<PatchSource>(index)) : getPatchDestinationName(static_cast<PatchDestination>(index)),
-                                  { isSource ? sectionX + sectionBounds.getWidth() - 14.0f : sectionX + 14.0f, portY },
-                                  isSource ? sourceColourForIndex(index) : juce::Colour(0xffa9b49a),
-                                  isSource,
-                                  index });
+                const auto baseIndex = group.indices[static_cast<size_t>(i)];
+                const auto secondaryIndex = baseIndex + (isSource ? patchSourcePrimaryCount : patchDestinationPrimaryCount);
+                const auto baseAngle = -juce::MathConstants<float>::halfPi
+                                     + juce::MathConstants<float>::twoPi * (static_cast<float>(i) / static_cast<float>(logicalCount));
+                const auto angleA = baseAngle + (shouldSwap ? laneAngularOffset : -laneAngularOffset);
+                const auto angleB = baseAngle + (shouldSwap ? -laneAngularOffset : laneAngularOffset);
+                const auto pointForAngle = [centre, portRadius](float angle)
+                {
+                    return juce::Point<float>(centre.x + std::cos(angle) * portRadius,
+                                              centre.y + std::sin(angle) * portRadius);
+                };
+                const auto labelForAngle = [](juce::Point<float> position, float angle)
+                {
+                    const auto cosAngle = std::cos(angle);
+                    const auto sinAngle = std::sin(angle);
+                    if (cosAngle > 0.3f)
+                        return std::pair { juce::Rectangle<float>(position.x + labelDistance * 0.35f, position.y - 7.0f, 76.0f, 14.0f),
+                                           juce::Justification::centredLeft };
+                    if (cosAngle < -0.3f)
+                        return std::pair { juce::Rectangle<float>(position.x - 76.0f - labelDistance * 0.35f, position.y - 7.0f, 76.0f, 14.0f),
+                                           juce::Justification::centredRight };
+                    if (sinAngle > 0.0f)
+                        return std::pair { juce::Rectangle<float>(position.x - 34.0f, position.y + labelDistance * 0.25f, 68.0f, 14.0f),
+                                           juce::Justification::centredTop };
+
+                    return std::pair { juce::Rectangle<float>(position.x - 34.0f, position.y - 14.0f - labelDistance * 0.25f, 68.0f, 14.0f),
+                                       juce::Justification::centredBottom };
+                };
+                const auto laneAPosition = pointForAngle(angleA);
+                const auto laneBPosition = pointForAngle(angleB);
+                const auto labelInfo = labelForAngle(laneAPosition, angleA);
+
+                ports[static_cast<size_t>(baseIndex)] = {
+                    isSource ? getPatchSourceName(static_cast<PatchSource>(baseIndex)) : getPatchDestinationName(static_cast<PatchDestination>(baseIndex)),
+                    laneAPosition,
+                    labelInfo.first,
+                    labelInfo.second,
+                    isSource ? sourceColourForIndex(baseIndex) : juce::Colour(0xffa9b49a),
+                    isSource,
+                    false,
+                    baseIndex
+                };
+
+                ports[static_cast<size_t>(secondaryIndex)] = {
+                    isSource ? getPatchSourceName(static_cast<PatchSource>(secondaryIndex)) : getPatchDestinationName(static_cast<PatchDestination>(secondaryIndex)),
+                    laneBPosition,
+                    {},
+                    juce::Justification::centred,
+                    isSource ? sourceColourForIndex(baseIndex) : juce::Colour(0xffa9b49a),
+                    isSource,
+                    true,
+                    secondaryIndex
+                };
             }
 
             y += height + gap;
         }
     };
 
-    layoutGroups(makeSourceGroups(), leftX, true, sourcePorts, sourceSections);
-    layoutGroups(makeDestinationGroups(), rightX, false, destinationPorts, destinationSections);
+    layoutGroups(makeSourceGroups(), leftX, true, sourcePorts, sourceSections, swapLanes);
+    layoutGroups(makeDestinationGroups(), rightX, false, destinationPorts, destinationSections, swapLanes);
 }
 
 void PatchBayComponent::notifyChange()
@@ -639,6 +753,14 @@ VariableBreakpointSynthAudioProcessorEditor::VariableBreakpointSynthAudioProcess
     styleViewButton(removeCableButton);
     addAndMakeVisible(removeCableButton);
 
+    swapLanesButton.setClickingTogglesState(true);
+    styleViewButton(swapLanesButton);
+    swapLanesButton.onClick = [this]
+    {
+        patchBay.setSwapLanes(swapLanesButton.getToggleState());
+    };
+    addAndMakeVisible(swapLanesButton);
+
     addAndMakeVisible(patchBay);
     patchBay.setVisualState(&audioProcessor.getVisualState());
     patchBay.setCables(audioProcessor.getPatchCables());
@@ -708,6 +830,10 @@ void VariableBreakpointSynthAudioProcessorEditor::paint(juce::Graphics& g)
     g.fillAll(shellBlue());
     drawModuleFrame(g, patchToolCardBounds.toFloat(), "Controls");
     drawModuleFrame(g, patchCardBounds.toFloat(), "Patch");
+    g.setColour(accentIce().withAlpha(0.05f));
+    g.fillRoundedRectangle(patchToolCardBounds.toFloat().reduced(6.0f), 10.0f);
+    g.setColour(accentIce().withAlpha(0.025f));
+    g.fillRoundedRectangle(patchCardBounds.toFloat().reduced(6.0f), 10.0f);
 
     g.setFont(juce::FontOptions(10.0f, juce::Font::plain));
     g.setColour(ink().withAlpha(0.82f));
@@ -801,6 +927,8 @@ void VariableBreakpointSynthAudioProcessorEditor::resized()
     patchAmountSlider.setBounds(side.removeFromTop(24));
     side.removeFromTop(8);
     removeCableButton.setBounds(side.removeFromTop(24).removeFromLeft(136));
+    auto swapRow = side.removeFromTop(24);
+    swapLanesButton.setBounds(swapRow.removeFromRight(132));
 
     side.removeFromTop(14);
     const auto sectionHeight = 24;

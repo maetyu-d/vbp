@@ -24,6 +24,16 @@ PatchCable makeCable(PatchSource source, PatchDestination destination, float amo
     return { source, destination, amount, juce::Colour(colour) };
 }
 
+PatchSource sourceB(PatchSource source)
+{
+    return getSecondaryPatchSource(source);
+}
+
+PatchDestination destB(PatchDestination destination)
+{
+    return getSecondaryPatchDestination(destination);
+}
+
 void setFloatParam(juce::AudioProcessorValueTreeState& apvts, const juce::String& id, float value)
 {
     if (auto* parameter = apvts.getParameter(id))
@@ -51,7 +61,7 @@ VariableBreakpointSynthAudioProcessor::VariableBreakpointSynthAudioProcessor()
     visualState.reset();
     synth.clearVoices();
     synth.setNoteStealingEnabled(true);
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 2; ++i)
         synth.addVoice(new SynthVoice());
 
     synth.clearSounds();
@@ -296,10 +306,13 @@ std::vector<PatchCable> VariableBreakpointSynthAudioProcessor::createDefaultPatc
 {
     return {
         makeCable(PatchSource::fg1, PatchDestination::ampLevel, 0.8f, 0xfff0b367),
+        makeCable(sourceB(PatchSource::fg1), destB(PatchDestination::ampLevel), 0.32f, 0xffd38f61),
         makeCable(PatchSource::fg2, PatchDestination::oscPitch, 0.16f, 0xffd57a66),
         makeCable(PatchSource::fg3, PatchDestination::filterCutoff, 0.28f, 0xff7cb39c),
+        makeCable(sourceB(PatchSource::fg3), destB(PatchDestination::filterCutoff), 0.24f, 0xff78c2a8),
         makeCable(PatchSource::fg4, PatchDestination::oscShape, 0.38f, 0xffc2d68f),
         makeCable(PatchSource::smooth2, PatchDestination::waveshaperDrive, 0.32f, 0xffb983d6),
+        makeCable(sourceB(PatchSource::smooth2), destB(PatchDestination::waveshaperDrive), 0.22f, 0xffc68fe1),
         makeCable(PatchSource::stepped2, PatchDestination::waveshaperBias, 0.18f, 0xff8fc1c3),
         makeCable(PatchSource::fg1Eoc, PatchDestination::filterPing, 0.75f, 0xffe6d38a),
         makeCable(PatchSource::smooth1, PatchDestination::ring1Mix, 0.35f, 0xff77b1d9),
@@ -321,10 +334,12 @@ std::vector<PatchCable> VariableBreakpointSynthAudioProcessor::createPercussiveP
 {
     return {
         makeCable(PatchSource::fg1, PatchDestination::ampLevel, 0.92f, 0xfff0b367),
+        makeCable(sourceB(PatchSource::fg1Eor), destB(PatchDestination::filterPing), 0.88f, 0xfff8b25d),
         makeCable(PatchSource::fg1Eor, PatchDestination::filterPing, 0.95f, 0xfff39243),
         makeCable(PatchSource::fg2, PatchDestination::oscPitch, 0.36f, 0xffd57a66),
         makeCable(PatchSource::fg2Eor, PatchDestination::fg1Trigger, 0.95f, 0xffe27d60),
         makeCable(PatchSource::fg3Eoc, PatchDestination::fg2Trigger, 0.95f, 0xff7cb39c),
+        makeCable(sourceB(PatchSource::stepped1), destB(PatchDestination::filterCutoff), 0.28f, 0xfff0a4b9),
         makeCable(PatchSource::stepped1, PatchDestination::filterCutoff, 0.24f, 0xffe78ca8),
         makeCable(PatchSource::smooth1, PatchDestination::ring1Mix, 0.2f, 0xff77b1d9),
         makeCable(PatchSource::waveshaper, PatchDestination::filterDrive, 0.28f, 0xfff08d62),
@@ -341,9 +356,11 @@ std::vector<PatchCable> VariableBreakpointSynthAudioProcessor::createChaoticPatc
         makeCable(PatchSource::fg2Eor, PatchDestination::fg3Trigger, 0.95f, 0xffd57a66),
         makeCable(PatchSource::fg3Eoc, PatchDestination::fg4Trigger, 0.95f, 0xff7cb39c),
         makeCable(PatchSource::fg4Eof, PatchDestination::fg1Trigger, 0.95f, 0xffc2d68f),
+        makeCable(sourceB(PatchSource::fg4Eof), destB(PatchDestination::fg1Trigger), 0.9f, 0xffd4e39a),
         makeCable(PatchSource::smooth1, PatchDestination::fg1Rise, 0.55f, 0xff77b1d9),
         makeCable(PatchSource::smooth2, PatchDestination::fg2Fall, 0.48f, 0xffa97fd1),
         makeCable(PatchSource::stepped2, PatchDestination::fg3Break, 0.42f, 0xff8fc1c3),
+        makeCable(sourceB(PatchSource::stepped2), destB(PatchDestination::fg3Break), 0.34f, 0xff9ed4d6),
         makeCable(PatchSource::ring2, PatchDestination::fg4Rise, 0.3f, 0xffa97fd1),
         makeCable(PatchSource::stepped1, PatchDestination::filterCutoff, 0.42f, 0xffe78ca8),
         makeCable(PatchSource::stepped2, PatchDestination::waveshaperBias, 0.32f, 0xff8fc1c3),
@@ -361,7 +378,9 @@ std::vector<PatchCable> VariableBreakpointSynthAudioProcessor::createGlassPatch(
         makeCable(PatchSource::fg1, PatchDestination::ampLevel, 0.8f, 0xfff0b367),
         makeCable(PatchSource::fg2, PatchDestination::oscPitch, 0.14f, 0xffd57a66),
         makeCable(PatchSource::oscB, PatchDestination::waveshaperDrive, 0.22f, 0xff5c96f2),
+        makeCable(sourceB(PatchSource::oscB), destB(PatchDestination::waveshaperDrive), 0.2f, 0xff74b1ff),
         makeCable(PatchSource::oscA, PatchDestination::waveshaperMix, 0.18f, 0xff5dd2b9),
+        makeCable(sourceB(PatchSource::oscA), destB(PatchDestination::waveshaperMix), 0.16f, 0xff7ee0cb),
         makeCable(PatchSource::smooth1, PatchDestination::oscShape, 0.22f, 0xff77b1d9),
         makeCable(PatchSource::smooth2, PatchDestination::ring2Mix, 0.38f, 0xffa97fd1),
         makeCable(PatchSource::waveshaper, PatchDestination::filterCutoff, 0.25f, 0xfff08d62),
@@ -380,10 +399,12 @@ std::vector<PatchCable> VariableBreakpointSynthAudioProcessor::createSelfCyclePa
         makeCable(PatchSource::fg2Eoc, PatchDestination::fg2Trigger, 1.0f, 0xffd57a66),
         makeCable(PatchSource::fg3Eoc, PatchDestination::fg3Trigger, 1.0f, 0xff7cb39c),
         makeCable(PatchSource::fg4Eoc, PatchDestination::fg4Trigger, 1.0f, 0xffc2d68f),
+        makeCable(sourceB(PatchSource::logicOr), destB(PatchDestination::fg4Trigger), 0.9f, 0xffe0c258),
         makeCable(PatchSource::fg1, PatchDestination::ampLevel, 0.62f, 0xfff0b367),
         makeCable(PatchSource::fg2, PatchDestination::oscPitch, 0.19f, 0xffd57a66),
         makeCable(PatchSource::fg3, PatchDestination::filterCutoff, 0.3f, 0xff7cb39c),
         makeCable(PatchSource::fg4, PatchDestination::waveshaperMix, 0.26f, 0xffc2d68f),
+        makeCable(sourceB(PatchSource::fg4), destB(PatchDestination::waveshaperMix), 0.22f, 0xffdbeaa8),
         makeCable(PatchSource::smooth1, PatchDestination::fg2Fall, 0.42f, 0xff77b1d9),
         makeCable(PatchSource::smooth2, PatchDestination::fg3Rise, 0.38f, 0xffa97fd1),
         makeCable(PatchSource::stepped1, PatchDestination::fg4Break, 0.24f, 0xffe78ca8),
@@ -398,6 +419,7 @@ std::vector<PatchCable> VariableBreakpointSynthAudioProcessor::createKeyboardBas
         makeCable(PatchSource::fg1, PatchDestination::ampLevel, 0.96f, 0xfff0b367),
         makeCable(PatchSource::fg2, PatchDestination::filterCutoff, 0.28f, 0xffd57a66),
         makeCable(PatchSource::velocity, PatchDestination::ampLevel, 0.18f, 0xff5c96f2),
+        makeCable(sourceB(PatchSource::velocity), destB(PatchDestination::ampLevel), 0.14f, 0xff8abfff),
         makeCable(PatchSource::keytrack, PatchDestination::filterCutoff, 0.12f, 0xff8fc1c3),
         makeCable(PatchSource::slew, PatchDestination::oscFm, 0.06f, 0xff5dd2b9)
     };
@@ -410,6 +432,7 @@ std::vector<PatchCable> VariableBreakpointSynthAudioProcessor::createKeyboardLea
         makeCable(PatchSource::fg2, PatchDestination::oscShape, 0.24f, 0xffd57a66),
         makeCable(PatchSource::fg3, PatchDestination::filterCutoff, 0.18f, 0xff7cb39c),
         makeCable(PatchSource::velocity, PatchDestination::ampLevel, 0.24f, 0xff5c96f2),
+        makeCable(sourceB(PatchSource::fg3), destB(PatchDestination::filterCutoff), 0.18f, 0xff8fd6ba),
         makeCable(PatchSource::smooth1, PatchDestination::oscFm, 0.08f, 0xff77b1d9),
         makeCable(PatchSource::oscA, PatchDestination::waveshaperBias, 0.08f, 0xff5dd2b9)
     };
@@ -422,6 +445,7 @@ std::vector<PatchCable> VariableBreakpointSynthAudioProcessor::createKeyboardPad
         makeCable(PatchSource::fg2, PatchDestination::filterCutoff, 0.16f, 0xffd57a66),
         makeCable(PatchSource::fg4, PatchDestination::oscShape, 0.18f, 0xffc2d68f),
         makeCable(PatchSource::velocity, PatchDestination::ampLevel, 0.14f, 0xff5c96f2),
+        makeCable(sourceB(PatchSource::smooth2), destB(PatchDestination::ring2Mix), 0.2f, 0xffbb97df),
         makeCable(PatchSource::smooth2, PatchDestination::ring2Mix, 0.16f, 0xffa97fd1),
         makeCable(PatchSource::sampleHold, PatchDestination::waveshaperBias, 0.06f, 0xff8d79d9)
     };
@@ -432,8 +456,10 @@ std::vector<PatchCable> VariableBreakpointSynthAudioProcessor::createClockworkPu
     return {
         makeCable(PatchSource::fg1, PatchDestination::ampLevel, 0.94f, 0xfff0b367),
         makeCable(PatchSource::clock, PatchDestination::fg1Trigger, 0.98f, 0xffdcbf29),
+        makeCable(sourceB(PatchSource::clock), destB(PatchDestination::fg1Trigger), 0.98f, 0xfff0d56b),
         makeCable(PatchSource::clockDiv2, PatchDestination::fg2Trigger, 0.95f, 0xff77b1d9),
         makeCable(PatchSource::clockDiv4, PatchDestination::fg3Trigger, 0.95f, 0xff5dd2b9),
+        makeCable(sourceB(PatchSource::clockDiv4), destB(PatchDestination::fg3Trigger), 0.9f, 0xff89e0cb),
         makeCable(PatchSource::burst, PatchDestination::fg4Trigger, 0.82f, 0xffd57a66),
         makeCable(PatchSource::fg2, PatchDestination::oscPitch, 0.22f, 0xffd57a66),
         makeCable(PatchSource::fg3, PatchDestination::filterCutoff, 0.36f, 0xff7cb39c),
@@ -450,6 +476,7 @@ std::vector<PatchCable> VariableBreakpointSynthAudioProcessor::createMetallicDro
     return {
         makeCable(PatchSource::fg1, PatchDestination::ampLevel, 0.64f, 0xfff0b367),
         makeCable(PatchSource::oscB, PatchDestination::oscFm, 0.34f, 0xff5c96f2),
+        makeCable(sourceB(PatchSource::oscB), destB(PatchDestination::oscFm), 0.26f, 0xff7daeff),
         makeCable(PatchSource::filterOut, PatchDestination::oscShape, 0.28f, 0xff6fc6b1),
         makeCable(PatchSource::subOsc, PatchDestination::filterDrive, 0.32f, 0xffc2d68f),
         makeCable(PatchSource::ring1, PatchDestination::ring2Input, 0.38f, 0xff77b1d9),
@@ -468,6 +495,7 @@ std::vector<PatchCable> VariableBreakpointSynthAudioProcessor::createBrokenRadio
     return {
         makeCable(PatchSource::fg1, PatchDestination::ampLevel, 0.82f, 0xfff0b367),
         makeCable(PatchSource::noise, PatchDestination::ring1Input, 0.42f, 0xffb78562),
+        makeCable(sourceB(PatchSource::noise), destB(PatchDestination::ring1Input), 0.34f, 0xffd49a72),
         makeCable(PatchSource::noise, PatchDestination::filterDrive, 0.18f, 0xffb78562),
         makeCable(PatchSource::sampleHold, PatchDestination::oscPitch, 0.26f, 0xff8d79d9),
         makeCable(PatchSource::stepped2, PatchDestination::filterCutoff, 0.44f, 0xff8fc1c3),
@@ -486,8 +514,10 @@ std::vector<PatchCable> VariableBreakpointSynthAudioProcessor::createBloomSequen
     return {
         makeCable(PatchSource::fg1, PatchDestination::ampLevel, 0.88f, 0xfff0b367),
         makeCable(PatchSource::stepped1, PatchDestination::oscPitch, 0.18f, 0xffe78ca8),
+        makeCable(sourceB(PatchSource::stepped1), destB(PatchDestination::oscPitch), 0.16f, 0xfff1adbf),
         makeCable(PatchSource::stepped2, PatchDestination::filterCutoff, 0.34f, 0xff8fc1c3),
         makeCable(PatchSource::smooth1, PatchDestination::oscShape, 0.28f, 0xff77b1d9),
+        makeCable(sourceB(PatchSource::smooth1), destB(PatchDestination::oscShape), 0.24f, 0xff99c8e8),
         makeCable(PatchSource::smooth2, PatchDestination::waveshaperMix, 0.22f, 0xffa97fd1),
         makeCable(PatchSource::clockDiv2, PatchDestination::fg2Trigger, 0.95f, 0xffdcbf29),
         makeCable(PatchSource::fg2, PatchDestination::fg3Trigger, 0.92f, 0xffd57a66),
@@ -505,9 +535,11 @@ std::vector<PatchCable> VariableBreakpointSynthAudioProcessor::createHyperKeysPa
         makeCable(PatchSource::fg1, PatchDestination::ampLevel, 0.9f, 0xfff0b367),
         makeCable(PatchSource::fg2, PatchDestination::filterCutoff, 0.24f, 0xffd57a66),
         makeCable(PatchSource::velocity, PatchDestination::ampLevel, 0.24f, 0xff5c96f2),
+        makeCable(sourceB(PatchSource::velocity), destB(PatchDestination::filterCutoff), 0.18f, 0xff8abfff),
         makeCable(PatchSource::velocity, PatchDestination::filterCutoff, 0.14f, 0xff8fc1c3),
         makeCable(PatchSource::keytrack, PatchDestination::filterCutoff, 0.18f, 0xff8fc1c3),
         makeCable(PatchSource::smooth1, PatchDestination::oscFm, 0.12f, 0xff77b1d9),
+        makeCable(sourceB(PatchSource::ring2), destB(PatchDestination::ring1Input), 0.18f, 0xffc099e8),
         makeCable(PatchSource::oscB, PatchDestination::waveshaperBias, 0.14f, 0xff5c96f2),
         makeCable(PatchSource::ring2, PatchDestination::ring1Input, 0.2f, 0xffa97fd1),
         makeCable(PatchSource::fg3, PatchDestination::oscShape, 0.22f, 0xff7cb39c),
@@ -515,11 +547,106 @@ std::vector<PatchCable> VariableBreakpointSynthAudioProcessor::createHyperKeysPa
     };
 }
 
+std::vector<PatchCable> VariableBreakpointSynthAudioProcessor::createNodeConstellationPatch()
+{
+    return {
+        makeCable(PatchSource::fg1, PatchDestination::ampLevel, 0.86f, 0xfff0b367),
+        makeCable(sourceB(PatchSource::fg1), destB(PatchDestination::ampLevel), 0.34f, 0xffd79d66),
+        makeCable(PatchSource::fg2Eor, PatchDestination::fg3Trigger, 0.96f, 0xffd57a66),
+        makeCable(sourceB(PatchSource::fg2Eor), destB(PatchDestination::fg4Trigger), 0.9f, 0xffee9a80),
+        makeCable(PatchSource::fg3, PatchDestination::filterCutoff, 0.28f, 0xff7cb39c),
+        makeCable(sourceB(PatchSource::fg3), destB(PatchDestination::filterCutoff), 0.26f, 0xff93d1b6),
+        makeCable(PatchSource::fg4Inv, PatchDestination::oscShape, 0.22f, 0xffc2d68f),
+        makeCable(sourceB(PatchSource::fg4Inv), destB(PatchDestination::oscFm), 0.16f, 0xffd9e7aa),
+        makeCable(PatchSource::smooth1, PatchDestination::ring1Mix, 0.22f, 0xff77b1d9),
+        makeCable(sourceB(PatchSource::smooth1), destB(PatchDestination::ring2Mix), 0.24f, 0xff9cc7e4),
+        makeCable(PatchSource::smooth2, PatchDestination::waveshaperDrive, 0.24f, 0xffa97fd1),
+        makeCable(sourceB(PatchSource::smooth2), destB(PatchDestination::waveshaperMix), 0.22f, 0xffc29ae6),
+        makeCable(PatchSource::stepped1, PatchDestination::oscPitch, 0.18f, 0xffe78ca8),
+        makeCable(sourceB(PatchSource::stepped1), destB(PatchDestination::filterResonance), 0.18f, 0xfff4afc3),
+        makeCable(PatchSource::stepped2, PatchDestination::waveshaperBias, 0.18f, 0xff8fc1c3),
+        makeCable(sourceB(PatchSource::stepped2), destB(PatchDestination::filterPing), 0.2f, 0xffa5d7d8),
+        makeCable(PatchSource::slew, PatchDestination::fg2Rise, 0.24f, 0xff5dd2b9),
+        makeCable(PatchSource::comparator, PatchDestination::ring2Input, 0.24f, 0xffef8a3c),
+        makeCable(PatchSource::sampleHold, PatchDestination::ring1Input, 0.22f, 0xff8d79d9),
+        makeCable(PatchSource::logicOr, PatchDestination::fg1Trigger, 0.9f, 0xffdcbf29),
+        makeCable(PatchSource::logicXor, PatchDestination::fg2Break, 0.28f, 0xffd7bc64),
+        makeCable(PatchSource::clockDiv2, PatchDestination::stepped2Rate, 0.42f, 0xff88dbe7),
+        makeCable(PatchSource::burst, PatchDestination::fg4Rise, 0.3f, 0xfff08d62),
+        makeCable(PatchSource::noise, PatchDestination::filterDrive, 0.18f, 0xffc79163),
+        makeCable(sourceB(PatchSource::noise), destB(PatchDestination::waveshaperBias), 0.16f, 0xffe0a77d),
+        makeCable(PatchSource::oscA, PatchDestination::waveshaperDrive, 0.14f, 0xff5dd2b9),
+        makeCable(sourceB(PatchSource::oscB), destB(PatchDestination::ring1Input), 0.18f, 0xff76adff),
+        makeCable(PatchSource::subOsc, PatchDestination::filterDrive, 0.16f, 0xffc2d68f),
+        makeCable(PatchSource::preFilter, PatchDestination::waveshaperMix, 0.16f, 0xff7db0df),
+        makeCable(PatchSource::filterOut, PatchDestination::fg1Fall, 0.18f, 0xff6fc6b1),
+        makeCable(PatchSource::ring1, PatchDestination::fg3Rise, 0.18f, 0xff77b1d9),
+        makeCable(PatchSource::ring2, PatchDestination::fg4Fall, 0.18f, 0xffa97fd1),
+        makeCable(PatchSource::waveshaper, PatchDestination::filterCutoff, 0.18f, 0xfff08d62),
+        makeCable(PatchSource::velocity, PatchDestination::ampLevel, 0.16f, 0xff5c96f2),
+        makeCable(PatchSource::keytrack, PatchDestination::filterCutoff, 0.14f, 0xff8fc1c3)
+    };
+}
+
+std::vector<PatchCable> VariableBreakpointSynthAudioProcessor::createShadowMatrixPatch()
+{
+    return {
+        makeCable(sourceB(PatchSource::fg1), destB(PatchDestination::ampLevel), 0.24f, 0xffd79d66),
+        makeCable(sourceB(PatchSource::fg2), destB(PatchDestination::oscPitch), 0.1f, 0xffee9a80),
+        makeCable(sourceB(PatchSource::fg3), destB(PatchDestination::filterCutoff), 0.16f, 0xff93d1b6),
+        makeCable(sourceB(PatchSource::fg4), destB(PatchDestination::oscShape), 0.14f, 0xffd9e7aa),
+        makeCable(sourceB(PatchSource::smooth1), destB(PatchDestination::smooth2Rate), 0.12f, 0xff9cc7e4),
+        makeCable(sourceB(PatchSource::smooth2), destB(PatchDestination::waveshaperDrive), 0.12f, 0xffc29ae6),
+        makeCable(sourceB(PatchSource::stepped1), destB(PatchDestination::fg1Break), 0.12f, 0xfff4afc3),
+        makeCable(sourceB(PatchSource::stepped2), destB(PatchDestination::fg2Break), 0.12f, 0xffa5d7d8),
+        makeCable(sourceB(PatchSource::slew), destB(PatchDestination::oscFm), 0.08f, 0xff7ce6d0),
+        makeCable(sourceB(PatchSource::sampleHold), destB(PatchDestination::ring1Input), 0.1f, 0xffaa94e7),
+        makeCable(sourceB(PatchSource::clockDiv2), destB(PatchDestination::fg2Trigger), 0.54f, 0xffa5e7f0),
+        makeCable(sourceB(PatchSource::burst), destB(PatchDestination::filterPing), 0.18f, 0xffffaa80),
+        makeCable(sourceB(PatchSource::noise), destB(PatchDestination::filterDrive), 0.08f, 0xffe0a77d),
+        makeCable(sourceB(PatchSource::oscA), destB(PatchDestination::waveshaperMix), 0.1f, 0xff8de9d6),
+        makeCable(sourceB(PatchSource::preFilter), destB(PatchDestination::filterResonance), 0.08f, 0xff95bde7),
+        makeCable(sourceB(PatchSource::velocity), destB(PatchDestination::ampLevel), 0.08f, 0xff89bfff),
+        makeCable(sourceB(PatchSource::keytrack), destB(PatchDestination::filterCutoff), 0.08f, 0xffb1dfe1)
+    };
+}
+
+std::vector<PatchCable> VariableBreakpointSynthAudioProcessor::createExpressiveMeshPatch()
+{
+    return {
+        makeCable(PatchSource::fg1, PatchDestination::ampLevel, 0.82f, 0xfff0b367),
+        makeCable(sourceB(PatchSource::fg1), destB(PatchDestination::ampLevel), 0.28f, 0xffd79d66),
+        makeCable(PatchSource::velocity, PatchDestination::ampLevel, 0.22f, 0xff5c96f2),
+        makeCable(sourceB(PatchSource::velocity), destB(PatchDestination::filterCutoff), 0.18f, 0xff89bfff),
+        makeCable(PatchSource::keytrack, PatchDestination::filterCutoff, 0.18f, 0xff8fc1c3),
+        makeCable(sourceB(PatchSource::keytrack), destB(PatchDestination::oscPitch), 0.12f, 0xffb1dfe1),
+        makeCable(PatchSource::fg2, PatchDestination::oscShape, 0.22f, 0xffd57a66),
+        makeCable(sourceB(PatchSource::fg2), destB(PatchDestination::waveshaperMix), 0.2f, 0xffee9a80),
+        makeCable(PatchSource::fg3, PatchDestination::filterCutoff, 0.22f, 0xff7cb39c),
+        makeCable(sourceB(PatchSource::fg3), destB(PatchDestination::filterResonance), 0.18f, 0xff93d1b6),
+        makeCable(PatchSource::fg4Inv, PatchDestination::ring2Mix, 0.18f, 0xffc2d68f),
+        makeCable(sourceB(PatchSource::fg4Inv), destB(PatchDestination::ring1Mix), 0.18f, 0xffd9e7aa),
+        makeCable(PatchSource::smooth1, PatchDestination::oscFm, 0.1f, 0xff77b1d9),
+        makeCable(sourceB(PatchSource::smooth1), destB(PatchDestination::oscFm), 0.12f, 0xff99c8e8),
+        makeCable(PatchSource::smooth2, PatchDestination::waveshaperDrive, 0.22f, 0xffa97fd1),
+        makeCable(sourceB(PatchSource::smooth2), destB(PatchDestination::fg2Rise), 0.18f, 0xffc29ae6),
+        makeCable(PatchSource::stepped1, PatchDestination::oscPitch, 0.12f, 0xffe78ca8),
+        makeCable(sourceB(PatchSource::stepped1), destB(PatchDestination::fg3Break), 0.18f, 0xfff4afc3),
+        makeCable(PatchSource::sampleHold, PatchDestination::waveshaperBias, 0.12f, 0xff8d79d9),
+        makeCable(sourceB(PatchSource::sampleHold), destB(PatchDestination::ring2Input), 0.18f, 0xffaa94e7),
+        makeCable(PatchSource::oscA, PatchDestination::waveshaperDrive, 0.12f, 0xff5dd2b9),
+        makeCable(sourceB(PatchSource::oscB), destB(PatchDestination::waveshaperBias), 0.12f, 0xff8bb6ff),
+        makeCable(PatchSource::ring2, PatchDestination::ring1Input, 0.18f, 0xffa97fd1),
+        makeCable(sourceB(PatchSource::waveshaper), destB(PatchDestination::filterPing), 0.22f, 0xffffb07a)
+    };
+}
+
 juce::StringArray VariableBreakpointSynthAudioProcessor::getPatchPresetNames() const
 {
     return { "Default NTO", "Percussive Bongo", "Chaotic Crossfire", "Glass Fold", "Self Cycling",
              "Keyboard Bass", "Keyboard Lead", "Keyboard Pad",
-             "Clockwork Pulse", "Metallic Drone", "Broken Radio", "Bloom Sequence", "Hyper Keys" };
+             "Clockwork Pulse", "Metallic Drone", "Broken Radio", "Bloom Sequence", "Hyper Keys",
+             "Node Constellation", "Shadow Matrix", "Expressive Mesh" };
 }
 
 void VariableBreakpointSynthAudioProcessor::loadPatchPreset(int presetIndex)
@@ -538,6 +665,9 @@ void VariableBreakpointSynthAudioProcessor::loadPatchPreset(int presetIndex)
         case 10: setPatchCables(createBrokenRadioPatch()); break;
         case 11: setPatchCables(createBloomSequencePatch()); break;
         case 12: setPatchCables(createHyperKeysPatch()); break;
+        case 13: setPatchCables(createNodeConstellationPatch()); break;
+        case 14: setPatchCables(createShadowMatrixPatch()); break;
+        case 15: setPatchCables(createExpressiveMeshPatch()); break;
         case 0:
         default:
             setPatchCables(createDefaultPatchCables());
@@ -876,6 +1006,93 @@ void VariableBreakpointSynthAudioProcessor::applyPresetParameters(int presetInde
             setFloatParam(apvts, "aggroShaperDrive", 4.4f);
             setFloatParam(apvts, "aggroShaperBias", 0.12f);
             setFloatParam(apvts, "aggroShaperMix", 0.22f);
+            setChoiceParam(apvts, "aggroShaperMode", 0);
+            setBoolParam(apvts, "tempoSync", false);
+            break;
+
+        case 13:
+            setFloatParam(apvts, "oscMix", 0.52f);
+            setFloatParam(apvts, "oscDetune", 9.2f);
+            setFloatParam(apvts, "ntoFine", 0.09f);
+            setFloatParam(apvts, "ntoShape", 0.78f);
+            setFloatParam(apvts, "ntoSlope", 0.22f);
+            setFloatParam(apvts, "ntoFmIndex", 0.28f);
+            setBoolParam(apvts, "ntoSync", true);
+            setChoiceParam(apvts, "auxOscMode", 4);
+            setFloatParam(apvts, "auxTune", 7.0f);
+            setFloatParam(apvts, "auxFine", 0.11f);
+            setFloatParam(apvts, "auxShape", 0.68f);
+            setFloatParam(apvts, "auxFmIndex", 0.32f);
+            setChoiceParam(apvts, "clockRate", 3);
+            setFloatParam(apvts, "clockSwing", 0.18f);
+            setFloatParam(apvts, "filterBase", 1280.0f);
+            setFloatParam(apvts, "resonance", 1.18f);
+            setFloatParam(apvts, "filterDrive", 2.6f);
+            setFloatParam(apvts, "waveshaperDrive", 3.8f);
+            setFloatParam(apvts, "waveshaperBias", 0.12f);
+            setFloatParam(apvts, "waveshaperMix", 0.58f);
+            setChoiceParam(apvts, "waveshaperMode", 1);
+            setFloatParam(apvts, "aggroShaperDrive", 6.8f);
+            setFloatParam(apvts, "aggroShaperBias", 0.2f);
+            setFloatParam(apvts, "aggroShaperMix", 0.46f);
+            setChoiceParam(apvts, "aggroShaperMode", 2);
+            setBoolParam(apvts, "tempoSync", true);
+            break;
+
+        case 14:
+            setFloatParam(apvts, "oscMix", 0.44f);
+            setFloatParam(apvts, "oscDetune", 4.2f);
+            setFloatParam(apvts, "ntoFine", -0.08f);
+            setFloatParam(apvts, "ntoShape", 0.58f);
+            setFloatParam(apvts, "ntoSlope", -0.12f);
+            setFloatParam(apvts, "ntoFmIndex", 0.12f);
+            setBoolParam(apvts, "ntoSync", false);
+            setChoiceParam(apvts, "auxOscMode", 0);
+            setFloatParam(apvts, "auxTune", -7.0f);
+            setFloatParam(apvts, "auxFine", -0.04f);
+            setFloatParam(apvts, "auxShape", 0.42f);
+            setFloatParam(apvts, "auxFmIndex", 0.1f);
+            setChoiceParam(apvts, "clockRate", 1);
+            setFloatParam(apvts, "clockSwing", 0.08f);
+            setFloatParam(apvts, "filterBase", 920.0f);
+            setFloatParam(apvts, "resonance", 0.84f);
+            setFloatParam(apvts, "filterDrive", 1.55f);
+            setFloatParam(apvts, "waveshaperDrive", 1.9f);
+            setFloatParam(apvts, "waveshaperBias", -0.04f);
+            setFloatParam(apvts, "waveshaperMix", 0.3f);
+            setChoiceParam(apvts, "waveshaperMode", 0);
+            setFloatParam(apvts, "aggroShaperDrive", 3.6f);
+            setFloatParam(apvts, "aggroShaperBias", 0.08f);
+            setFloatParam(apvts, "aggroShaperMix", 0.16f);
+            setChoiceParam(apvts, "aggroShaperMode", 0);
+            setBoolParam(apvts, "tempoSync", true);
+            break;
+
+        case 15:
+            setFloatParam(apvts, "oscMix", 0.48f);
+            setFloatParam(apvts, "oscDetune", 4.2f);
+            setFloatParam(apvts, "ntoFine", 0.06f);
+            setFloatParam(apvts, "ntoShape", 0.62f);
+            setFloatParam(apvts, "ntoSlope", 0.06f);
+            setFloatParam(apvts, "ntoFmIndex", 0.16f);
+            setBoolParam(apvts, "ntoSync", true);
+            setChoiceParam(apvts, "auxOscMode", 4);
+            setFloatParam(apvts, "auxTune", 12.0f);
+            setFloatParam(apvts, "auxFine", 0.04f);
+            setFloatParam(apvts, "auxShape", 0.48f);
+            setFloatParam(apvts, "auxFmIndex", 0.18f);
+            setChoiceParam(apvts, "clockRate", 2);
+            setFloatParam(apvts, "clockSwing", 0.1f);
+            setFloatParam(apvts, "filterBase", 1640.0f);
+            setFloatParam(apvts, "resonance", 0.92f);
+            setFloatParam(apvts, "filterDrive", 1.9f);
+            setFloatParam(apvts, "waveshaperDrive", 2.6f);
+            setFloatParam(apvts, "waveshaperBias", 0.08f);
+            setFloatParam(apvts, "waveshaperMix", 0.42f);
+            setChoiceParam(apvts, "waveshaperMode", 0);
+            setFloatParam(apvts, "aggroShaperDrive", 4.8f);
+            setFloatParam(apvts, "aggroShaperBias", 0.14f);
+            setFloatParam(apvts, "aggroShaperMix", 0.24f);
             setChoiceParam(apvts, "aggroShaperMode", 0);
             setBoolParam(apvts, "tempoSync", false);
             break;

@@ -135,9 +135,11 @@ private:
     float processAggroWaveshaper(float input, float driveCv, float biasCv, float mixCv) noexcept;
     float processSergeFilter(float input, float cutoffCv, float resonanceCv, float pingCv, float driveCv) noexcept;
     bool areGeneratorsActive() const noexcept;
-    std::array<float, patchDestinationCount> buildDestinationValues(const std::vector<PatchCable>& cables) const noexcept;
+    std::array<float, patchDestinationPrimaryCount> buildMergedDestinationValues(const std::vector<DspPatchCable>& cables) const noexcept;
+    std::array<float, patchDestinationCount> buildRawDestinationValues(const std::vector<DspPatchCable>& cables) const noexcept;
+    float transformSecondarySourceValue(PatchSource source, float value) const noexcept;
     void updateSourceValue(PatchSource source, float value) noexcept;
-    void pushVisualFrame(const std::array<float, patchDestinationCount>& destinationValues) noexcept;
+    void pushVisualFrame(const std::array<float, patchDestinationCount>* rawDestinationValues) noexcept;
     float syncRateToTempo(float freeRateHz) const noexcept;
     float syncTimeMsToTempo(float freeTimeMs) const noexcept;
 
