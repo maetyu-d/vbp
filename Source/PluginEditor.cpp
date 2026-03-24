@@ -18,9 +18,12 @@ juce::Colour accentAmber() { return juce::Colour(0xffd8ad61); }
 juce::Colour cablePink() { return juce::Colour(0xffd96f9f); }
 juce::Colour cableOrange() { return juce::Colour(0xffd78f57); }
 juce::Colour cableYellow() { return juce::Colour(0xffd7bc64); }
+juce::Colour softShadow() { return juce::Colours::black.withAlpha(0.18f); }
 
 void drawModuleFrame(juce::Graphics& g, juce::Rectangle<float> bounds, const juce::String& title)
 {
+    g.setColour(softShadow());
+    g.fillRoundedRectangle(bounds.translated(0.0f, 2.0f), 8.0f);
     g.setColour(panelBlue2());
     g.fillRoundedRectangle(bounds, 8.0f);
     g.setColour(shellBlueDark().brighter(0.08f));
@@ -31,6 +34,8 @@ void drawModuleFrame(juce::Graphics& g, juce::Rectangle<float> bounds, const juc
     auto titleBar = bounds.removeFromTop(22.0f);
     if (title.isNotEmpty())
     {
+        g.setColour(shellBlueDark().brighter(0.12f));
+        g.fillRoundedRectangle(titleBar.reduced(6, 3).toFloat(), 6.0f);
         g.setColour(ink().withAlpha(0.82f));
         g.setFont(juce::FontOptions(10.5f, juce::Font::bold));
         g.drawText(title, titleBar.toNearestInt().reduced(8, 1), juce::Justification::centredLeft);
@@ -41,7 +46,7 @@ void drawLed(juce::Graphics& g, juce::Rectangle<float> bounds, juce::Colour colo
 {
     const auto alpha = juce::jmap(juce::jlimit(0.0f, 1.0f, level), 0.18f, 1.0f);
     g.setColour(colour.withAlpha(alpha * 0.24f));
-    g.fillEllipse(bounds.expanded(2.0f));
+    g.fillEllipse(bounds.expanded(1.5f));
     g.setColour(colour.withAlpha(alpha));
     g.fillEllipse(bounds);
 }
@@ -276,9 +281,15 @@ void PatchBayComponent::paint(juce::Graphics& g)
         g.fillEllipse(section.bounds);
         g.setColour(lineBlue().withAlpha(0.55f));
         g.drawEllipse(section.bounds, 1.0f);
+        g.setColour(accentMint().withAlpha(0.08f));
+        g.drawEllipse(section.bounds.reduced(6.0f), 0.8f);
+        const auto titleBadge = section.bounds.withSizeKeepingCentre(section.bounds.getWidth() * 0.42f, 18.0f)
+                                            .translated(0.0f, -section.bounds.getHeight() * 0.19f);
+        g.setColour(shellBlueDark().brighter(0.08f));
+        g.fillRoundedRectangle(titleBadge, 6.0f);
         g.setColour(ink().withAlpha(0.82f));
         g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
-        g.drawText(section.name, section.bounds.toNearestInt().reduced(10, 10).removeFromTop(16), juce::Justification::centredTop);
+        g.drawText(section.name, titleBadge.toNearestInt(), juce::Justification::centred);
     }
 
     for (const auto& section : destinationSections)
@@ -287,9 +298,15 @@ void PatchBayComponent::paint(juce::Graphics& g)
         g.fillEllipse(section.bounds);
         g.setColour(lineBlue().withAlpha(0.55f));
         g.drawEllipse(section.bounds, 1.0f);
+        g.setColour(accentIce().withAlpha(0.08f));
+        g.drawEllipse(section.bounds.reduced(6.0f), 0.8f);
+        const auto titleBadge = section.bounds.withSizeKeepingCentre(section.bounds.getWidth() * 0.42f, 18.0f)
+                                            .translated(0.0f, -section.bounds.getHeight() * 0.19f);
+        g.setColour(shellBlueDark().brighter(0.08f));
+        g.fillRoundedRectangle(titleBadge, 6.0f);
         g.setColour(ink().withAlpha(0.82f));
         g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
-        g.drawText(section.name, section.bounds.toNearestInt().reduced(10, 10).removeFromTop(16), juce::Justification::centredTop);
+        g.drawText(section.name, titleBadge.toNearestInt(), juce::Justification::centred);
     }
 
     for (size_t i = 0; i < cables.size(); ++i)
@@ -311,6 +328,12 @@ void PatchBayComponent::paint(juce::Graphics& g)
         g.setColour(isSelected ? cable.colour.withMultipliedAlpha(0.96f)
                                : cable.colour.withMultipliedAlpha(isSecondaryRoute ? 0.42f : 0.62f));
         g.strokePath(cablePath, juce::PathStrokeType(isSelected ? 3.19f : (isSecondaryRoute ? 1.43f : 2.09f), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        if (isSelected)
+        {
+            g.setColour(cable.colour.withMultipliedAlpha(0.35f));
+            g.fillEllipse(juce::Rectangle<float>(18.0f, 18.0f).withCentre(start));
+            g.fillEllipse(juce::Rectangle<float>(18.0f, 18.0f).withCentre(end));
+        }
     }
 
     if (dragSource.has_value())
@@ -331,9 +354,15 @@ void PatchBayComponent::paint(juce::Graphics& g)
     for (const auto& port : sourcePorts)
     {
         const auto level = visualState != nullptr ? visualState->sourceLevels[static_cast<size_t>(port.index)].load(std::memory_order_relaxed) : 0.0f;
+        const auto isHovered = hoveredPort.has_value() && hoveredPort->isSource && hoveredPort->index == port.index;
         g.setColour(port.colour.withMultipliedAlpha(0.12f + juce::jlimit(0.0f, 0.26f, level)));
         if (level > 0.02f)
             g.fillEllipse(juce::Rectangle<float>(16.0f, 16.0f).withCentre(port.position));
+        if (isHovered)
+        {
+            g.setColour(port.colour.withMultipliedAlpha(0.24f));
+            g.fillEllipse(juce::Rectangle<float>(20.0f, 20.0f).withCentre(port.position));
+        }
         g.setColour(juce::Colours::black.withAlpha(0.28f));
         g.fillEllipse(juce::Rectangle<float>(10.0f, 10.0f).withCentre(port.position.translated(0.0f, 0.5f)));
         if (port.isSecondary)
@@ -364,9 +393,15 @@ void PatchBayComponent::paint(juce::Graphics& g)
     for (const auto& port : destinationPorts)
     {
         const auto level = visualState != nullptr ? visualState->destinationLevels[static_cast<size_t>(port.index)].load(std::memory_order_relaxed) : 0.0f;
+        const auto isHovered = hoveredPort.has_value() && ! hoveredPort->isSource && hoveredPort->index == port.index;
         g.setColour(port.colour.withMultipliedAlpha(0.12f + juce::jlimit(0.0f, 0.26f, level)));
         if (level > 0.02f)
             g.fillEllipse(juce::Rectangle<float>(16.0f, 16.0f).withCentre(port.position));
+        if (isHovered)
+        {
+            g.setColour(port.colour.withMultipliedAlpha(0.24f));
+            g.fillEllipse(juce::Rectangle<float>(20.0f, 20.0f).withCentre(port.position));
+        }
         g.setColour(juce::Colours::black.withAlpha(0.28f));
         g.fillEllipse(juce::Rectangle<float>(10.0f, 10.0f).withCentre(port.position.translated(0.0f, 0.5f)));
         if (port.isSecondary)
@@ -828,11 +863,13 @@ VariableBreakpointSynthAudioProcessorEditor::VariableBreakpointSynthAudioProcess
 void VariableBreakpointSynthAudioProcessorEditor::paint(juce::Graphics& g)
 {
     g.fillAll(shellBlue());
+    g.setColour(juce::Colours::white.withAlpha(0.02f));
+    g.drawLine(20.0f, 44.0f, static_cast<float>(getWidth() - 20), 44.0f, 1.0f);
     drawModuleFrame(g, patchToolCardBounds.toFloat(), "Controls");
     drawModuleFrame(g, patchCardBounds.toFloat(), "Patch");
-    g.setColour(accentIce().withAlpha(0.05f));
+    g.setColour(shellBlueDark().withAlpha(0.26f));
     g.fillRoundedRectangle(patchToolCardBounds.toFloat().reduced(6.0f), 10.0f);
-    g.setColour(accentIce().withAlpha(0.025f));
+    g.setColour(shellBlueDark().withAlpha(0.16f));
     g.fillRoundedRectangle(patchCardBounds.toFloat().reduced(6.0f), 10.0f);
 
     g.setFont(juce::FontOptions(10.0f, juce::Font::plain));
@@ -1087,10 +1124,11 @@ void VariableBreakpointSynthAudioProcessorEditor::setSynthSection(SynthSection n
 
 void VariableBreakpointSynthAudioProcessorEditor::styleViewButton(juce::TextButton& button)
 {
-    button.setColour(juce::TextButton::buttonColourId, shellBlueDark().brighter(0.1f));
-    button.setColour(juce::TextButton::buttonOnColourId, accentMint().withAlpha(0.22f));
+    button.setColour(juce::TextButton::buttonColourId, shellBlueDark().brighter(0.08f));
+    button.setColour(juce::TextButton::buttonOnColourId, accentMint().withAlpha(0.18f));
     button.setColour(juce::TextButton::textColourOffId, ink().withAlpha(0.8f));
     button.setColour(juce::TextButton::textColourOnId, juce::Colours::white.withAlpha(0.96f));
+    button.setConnectedEdges(juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
 }
 
 void VariableBreakpointSynthAudioProcessorEditor::timerCallback()

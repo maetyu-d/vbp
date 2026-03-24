@@ -61,6 +61,7 @@ private:
     static std::vector<PatchCable> createBrokenRadioPatch();
     static std::vector<PatchCable> createBloomSequencePatch();
     static std::vector<PatchCable> createHyperKeysPatch();
+    static std::vector<PatchCable> createRadigueDronePatch();
     static std::vector<PatchCable> createNodeConstellationPatch();
     static std::vector<PatchCable> createShadowMatrixPatch();
     static std::vector<PatchCable> createExpressiveMeshPatch();

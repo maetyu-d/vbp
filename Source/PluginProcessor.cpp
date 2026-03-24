@@ -547,6 +547,29 @@ std::vector<PatchCable> VariableBreakpointSynthAudioProcessor::createHyperKeysPa
     };
 }
 
+std::vector<PatchCable> VariableBreakpointSynthAudioProcessor::createRadigueDronePatch()
+{
+    return {
+        makeCable(PatchSource::fg1, PatchDestination::ampLevel, 0.84f, 0xfff0b367),
+        makeCable(PatchSource::fg2, PatchDestination::filterCutoff, 0.14f, 0xffd57a66),
+        makeCable(PatchSource::fg3Inv, PatchDestination::oscShape, 0.12f, 0xff7cb39c),
+        makeCable(PatchSource::fg4, PatchDestination::waveshaperMix, 0.08f, 0xffc2d68f),
+        makeCable(PatchSource::smooth1, PatchDestination::oscFm, 0.045f, 0xff77b1d9),
+        makeCable(sourceB(PatchSource::smooth1), destB(PatchDestination::filterCutoff), 0.09f, 0xff99c8e8),
+        makeCable(PatchSource::smooth2, PatchDestination::filterCutoff, 0.16f, 0xffa97fd1),
+        makeCable(sourceB(PatchSource::smooth2), destB(PatchDestination::waveshaperBias), 0.08f, 0xffc29ae6),
+        makeCable(PatchSource::sampleHold, PatchDestination::ring1Mix, 0.06f, 0xff8d79d9),
+        makeCable(PatchSource::oscA, PatchDestination::waveshaperDrive, 0.05f, 0xff5dd2b9),
+        makeCable(sourceB(PatchSource::oscB), destB(PatchDestination::ring2Input), 0.08f, 0xff76adff),
+        makeCable(PatchSource::subOsc, PatchDestination::filterDrive, 0.06f, 0xffc2d68f),
+        makeCable(PatchSource::preFilter, PatchDestination::waveshaperMix, 0.07f, 0xff7db0df),
+        makeCable(PatchSource::filterOut, PatchDestination::fg2Fall, 0.08f, 0xff6fc6b1),
+        makeCable(PatchSource::ring1, PatchDestination::fg3Rise, 0.07f, 0xff77b1d9),
+        makeCable(PatchSource::velocity, PatchDestination::ampLevel, 0.1f, 0xff5c96f2),
+        makeCable(PatchSource::keytrack, PatchDestination::filterCutoff, 0.07f, 0xff8fc1c3)
+    };
+}
+
 std::vector<PatchCable> VariableBreakpointSynthAudioProcessor::createNodeConstellationPatch()
 {
     return {
@@ -645,7 +668,7 @@ juce::StringArray VariableBreakpointSynthAudioProcessor::getPatchPresetNames() c
 {
     return { "Default NTO", "Percussive Bongo", "Chaotic Crossfire", "Glass Fold", "Self Cycling",
              "Keyboard Bass", "Keyboard Lead", "Keyboard Pad",
-             "Clockwork Pulse", "Metallic Drone", "Broken Radio", "Bloom Sequence", "Hyper Keys",
+             "Clockwork Pulse", "Metallic Drone", "Broken Radio", "Bloom Sequence", "Hyper Keys", "Radigue Drone",
              "Node Constellation", "Shadow Matrix", "Expressive Mesh" };
 }
 
@@ -665,9 +688,10 @@ void VariableBreakpointSynthAudioProcessor::loadPatchPreset(int presetIndex)
         case 10: setPatchCables(createBrokenRadioPatch()); break;
         case 11: setPatchCables(createBloomSequencePatch()); break;
         case 12: setPatchCables(createHyperKeysPatch()); break;
-        case 13: setPatchCables(createNodeConstellationPatch()); break;
-        case 14: setPatchCables(createShadowMatrixPatch()); break;
-        case 15: setPatchCables(createExpressiveMeshPatch()); break;
+        case 13: setPatchCables(createRadigueDronePatch()); break;
+        case 14: setPatchCables(createNodeConstellationPatch()); break;
+        case 15: setPatchCables(createShadowMatrixPatch()); break;
+        case 16: setPatchCables(createExpressiveMeshPatch()); break;
         case 0:
         default:
             setPatchCables(createDefaultPatchCables());
@@ -1011,6 +1035,41 @@ void VariableBreakpointSynthAudioProcessor::applyPresetParameters(int presetInde
             break;
 
         case 13:
+            setFloatParam(apvts, "oscMix", 0.28f);
+            setFloatParam(apvts, "oscDetune", 0.9f);
+            setFloatParam(apvts, "ntoFine", -0.03f);
+            setFloatParam(apvts, "ntoShape", 0.38f);
+            setFloatParam(apvts, "ntoSlope", -0.14f);
+            setFloatParam(apvts, "ntoFmIndex", 0.04f);
+            setBoolParam(apvts, "ntoSync", false);
+            setChoiceParam(apvts, "auxOscMode", 4);
+            setFloatParam(apvts, "auxTune", 0.0f);
+            setFloatParam(apvts, "auxFine", -0.01f);
+            setFloatParam(apvts, "auxShape", 0.34f);
+            setFloatParam(apvts, "auxFmIndex", 0.04f);
+            setChoiceParam(apvts, "clockRate", 0);
+            setFloatParam(apvts, "clockSwing", 0.0f);
+            setFloatParam(apvts, "filterBase", 340.0f);
+            setFloatParam(apvts, "resonance", 1.08f);
+            setFloatParam(apvts, "filterDrive", 1.2f);
+            setFloatParam(apvts, "waveshaperDrive", 1.1f);
+            setFloatParam(apvts, "waveshaperBias", -0.02f);
+            setFloatParam(apvts, "waveshaperMix", 0.14f);
+            setChoiceParam(apvts, "waveshaperMode", 0);
+            setFloatParam(apvts, "aggroShaperDrive", 1.2f);
+            setFloatParam(apvts, "aggroShaperBias", 0.0f);
+            setFloatParam(apvts, "aggroShaperMix", 0.04f);
+            setChoiceParam(apvts, "aggroShaperMode", 0);
+            setFloatParam(apvts, "ring1Mix", 0.08f);
+            setFloatParam(apvts, "ring2Mix", 0.05f);
+            setFloatParam(apvts, "smooth1Rate", 0.06f);
+            setFloatParam(apvts, "smooth2Rate", 0.035f);
+            setFloatParam(apvts, "stepped1Rate", 0.08f);
+            setFloatParam(apvts, "stepped2Rate", 0.12f);
+            setBoolParam(apvts, "tempoSync", false);
+            break;
+
+        case 14:
             setFloatParam(apvts, "oscMix", 0.52f);
             setFloatParam(apvts, "oscDetune", 9.2f);
             setFloatParam(apvts, "ntoFine", 0.09f);
@@ -1039,7 +1098,7 @@ void VariableBreakpointSynthAudioProcessor::applyPresetParameters(int presetInde
             setBoolParam(apvts, "tempoSync", true);
             break;
 
-        case 14:
+        case 15:
             setFloatParam(apvts, "oscMix", 0.44f);
             setFloatParam(apvts, "oscDetune", 4.2f);
             setFloatParam(apvts, "ntoFine", -0.08f);
@@ -1068,7 +1127,7 @@ void VariableBreakpointSynthAudioProcessor::applyPresetParameters(int presetInde
             setBoolParam(apvts, "tempoSync", true);
             break;
 
-        case 15:
+        case 16:
             setFloatParam(apvts, "oscMix", 0.48f);
             setFloatParam(apvts, "oscDetune", 4.2f);
             setFloatParam(apvts, "ntoFine", 0.06f);
