@@ -105,6 +105,7 @@ public:
 
     void paint(juce::Graphics&) override;
     void resized() override;
+    bool keyPressed(const juce::KeyPress& key) override;
 
 private:
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
@@ -112,8 +113,8 @@ private:
     using ButtonAttachment = juce::AudioProcessorValueTreeState::ButtonAttachment;
     enum class ViewMode
     {
-        synth,
-        patch
+        patch,
+        sequencer
     };
 
     enum class SynthSection
@@ -134,7 +135,7 @@ private:
     void timerCallback() override;
 
     VariableBreakpointSynthAudioProcessor& audioProcessor;
-    ViewMode currentViewMode = ViewMode::synth;
+    ViewMode currentViewMode = ViewMode::patch;
     SynthSection currentSynthSection = SynthSection::voice;
     int activeGeneratorPanel = 0;
 
@@ -152,8 +153,13 @@ private:
     juce::TextButton fg4Button { "FG4" };
     juce::ToggleButton tempoSyncButton { "Tempo Sync" };
     juce::ToggleButton ntoSyncButton { "NTO Sync" };
-    juce::Slider gainSlider, mixSlider, detuneSlider, ntoFineSlider, ntoShapeSlider, ntoSlopeSlider, ntoFmSlider, noiseMixSlider, auxTuneSlider, auxFineSlider, auxShapeSlider, auxFmSlider, clockSwingSlider, filterSlider, resonanceSlider, driveSlider, pingSlider, shaperDriveSlider, shaperBiasSlider, shaperMixSlider, aggroDriveSlider, aggroBiasSlider, aggroMixSlider, ring1Slider, ring2Slider, smooth1Slider, smooth2Slider, stepped1Slider, stepped2Slider;
+    juce::Slider gainSlider, mixSlider, detuneSlider, ntoFineSlider, ntoShapeSlider, ntoSlopeSlider, ntoFmSlider, noiseMixSlider, auxTuneSlider, auxFineSlider, auxShapeSlider, auxFmSlider, clockSwingSlider, filterSlider, resonanceSlider, driveSlider, pingSlider, shaperDriveSlider, shaperBiasSlider, shaperMixSlider, aggroDriveSlider, aggroBiasSlider, aggroMixSlider, ring1Slider, ring2Slider, smooth1Slider, smooth2Slider, stepped1Slider, stepped2Slider, seqRateSlider, seqSpreadSlider, delayTimeSlider, delayFeedbackSlider, delayMixSlider;
+    juce::Slider seqLengthSlider;
     juce::ComboBox shaperModeBox, aggroModeBox, auxOscModeBox, clockRateBox;
+    juce::ComboBox seqModeBox;
+    std::array<juce::Slider, 8> seqRowASliders;
+    std::array<juce::Slider, 8> seqRowBSliders;
+    std::array<juce::ToggleButton, 8> seqGateButtons;
     juce::Slider patchAmountSlider;
     juce::Label patchAmountLabel;
     juce::Label selectedSourceLabel;
@@ -163,8 +169,11 @@ private:
     juce::TextButton removeCableButton { "Remove Cable" };
     juce::TextButton swapLanesButton { "Swap Lanes" };
 
-    std::unique_ptr<SliderAttachment> gainAttachment, mixAttachment, detuneAttachment, ntoFineAttachment, ntoShapeAttachment, ntoSlopeAttachment, ntoFmAttachment, noiseMixAttachment, auxTuneAttachment, auxFineAttachment, auxShapeAttachment, auxFmAttachment, clockSwingAttachment, filterAttachment, resonanceAttachment, driveAttachment, pingAttachment, shaperDriveAttachment, shaperBiasAttachment, shaperMixAttachment, aggroDriveAttachment, aggroBiasAttachment, aggroMixAttachment, ring1Attachment, ring2Attachment, smooth1Attachment, smooth2Attachment, stepped1Attachment, stepped2Attachment;
-    std::unique_ptr<ComboBoxAttachment> shaperModeAttachment, aggroModeAttachment, auxOscModeAttachment, clockRateAttachment;
+    std::unique_ptr<SliderAttachment> gainAttachment, mixAttachment, detuneAttachment, ntoFineAttachment, ntoShapeAttachment, ntoSlopeAttachment, ntoFmAttachment, noiseMixAttachment, auxTuneAttachment, auxFineAttachment, auxShapeAttachment, auxFmAttachment, clockSwingAttachment, filterAttachment, resonanceAttachment, driveAttachment, pingAttachment, shaperDriveAttachment, shaperBiasAttachment, shaperMixAttachment, aggroDriveAttachment, aggroBiasAttachment, aggroMixAttachment, ring1Attachment, ring2Attachment, smooth1Attachment, smooth2Attachment, stepped1Attachment, stepped2Attachment, seqRateAttachment, seqSpreadAttachment, seqLengthAttachment, delayTimeAttachment, delayFeedbackAttachment, delayMixAttachment;
+    std::array<std::unique_ptr<SliderAttachment>, 8> seqRowAAttachments;
+    std::array<std::unique_ptr<SliderAttachment>, 8> seqRowBAttachments;
+    std::array<std::unique_ptr<ButtonAttachment>, 8> seqGateAttachments;
+    std::unique_ptr<ComboBoxAttachment> shaperModeAttachment, aggroModeAttachment, auxOscModeAttachment, clockRateAttachment, seqModeAttachment;
     std::unique_ptr<ButtonAttachment> tempoSyncAttachment, ntoSyncAttachment;
     std::array<std::unique_ptr<FunctionGeneratorPanel>, 4> panels;
     PatchBayComponent patchBay;
@@ -176,4 +185,9 @@ private:
     juce::Rectangle<int> fgCardBounds;
     juce::Rectangle<int> patchToolCardBounds;
     juce::Rectangle<int> patchCardBounds;
+    juce::Rectangle<int> sequencerMainBounds;
+    juce::Rectangle<int> sequencerHeaderBounds;
+    juce::Rectangle<int> sequencerRowABounds;
+    juce::Rectangle<int> sequencerGateBounds;
+    juce::Rectangle<int> sequencerRowBBounds;
 };

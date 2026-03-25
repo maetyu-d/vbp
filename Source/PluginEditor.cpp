@@ -23,18 +23,18 @@ juce::Colour softShadow() { return juce::Colours::black.withAlpha(0.18f); }
 void drawModuleFrame(juce::Graphics& g, juce::Rectangle<float> bounds, const juce::String& title)
 {
     g.setColour(softShadow());
-    g.fillRoundedRectangle(bounds.translated(0.0f, 2.0f), 8.0f);
+    g.fillRoundedRectangle(bounds.translated(0.0f, 1.0f), 9.0f);
     g.setColour(panelBlue2());
-    g.fillRoundedRectangle(bounds, 8.0f);
-    g.setColour(shellBlueDark().brighter(0.08f));
-    g.drawRoundedRectangle(bounds.reduced(0.5f), 8.0f, 1.0f);
-    g.setColour(accentMint().withAlpha(0.12f));
-    g.drawRoundedRectangle(bounds.reduced(2.5f), 6.0f, 0.8f);
+    g.fillRoundedRectangle(bounds, 9.0f);
+    g.setColour(shellBlueDark().brighter(0.04f));
+    g.drawRoundedRectangle(bounds.reduced(0.5f), 9.0f, 1.0f);
+    g.setColour(accentMint().withAlpha(0.08f));
+    g.drawRoundedRectangle(bounds.reduced(2.0f), 7.0f, 0.8f);
 
     auto titleBar = bounds.removeFromTop(22.0f);
     if (title.isNotEmpty())
     {
-        g.setColour(shellBlueDark().brighter(0.12f));
+        g.setColour(shellBlueDark().brighter(0.05f));
         g.fillRoundedRectangle(titleBar.reduced(6, 3).toFloat(), 6.0f);
         g.setColour(ink().withAlpha(0.82f));
         g.setFont(juce::FontOptions(10.5f, juce::Font::bold));
@@ -49,6 +49,15 @@ void drawLed(juce::Graphics& g, juce::Rectangle<float> bounds, juce::Colour colo
     g.fillEllipse(bounds.expanded(1.5f));
     g.setColour(colour.withAlpha(alpha));
     g.fillEllipse(bounds);
+}
+
+void drawSequencerCard(juce::Graphics& g, juce::Rectangle<float> bounds, const juce::String& title)
+{
+    drawModuleFrame(g, bounds, title);
+    auto body = bounds.reduced(12.0f);
+    body.removeFromTop(20.0f);
+    g.setColour(shellBlueDark().withAlpha(0.22f));
+    g.drawRoundedRectangle(body, 8.0f, 1.0f);
 }
 
 juce::Colour sourceColourForIndex(int index)
@@ -78,7 +87,8 @@ std::vector<PatchGroup> makeSourceGroups()
         { "Utilities", { 24, 25, 26, 27, 28 } },
         { "Rhythm", { 29, 30, 31, 32, 33 } },
         { "Audio", { 34, 35, 36, 37, 38, 39, 40, 41 } },
-        { "Perf", { 42, 43 } }
+        { "Seq/Delay", { 42, 43, 44, 45, 46, 47, 48 } },
+        { "Keys", { 49, 50 } }
     };
 }
 
@@ -90,10 +100,11 @@ std::vector<PatchGroup> makeDestinationGroups()
         { "Shaper", { 8, 9, 10 } },
         { "Ring", { 11, 12, 13, 14 } },
         { "Random Rates", { 15, 16, 17, 18 } },
-        { "FG1", { 19, 20, 21, 22 } },
-        { "FG2", { 23, 24, 25, 26 } },
-        { "FG3", { 27, 28, 29, 30 } },
-        { "FG4", { 31, 32, 33, 34 } }
+        { "Seq/Delay", { 19, 20, 21, 22, 23, 24, 25, 26 } },
+        { "FG1", { 27, 28, 29, 30 } },
+        { "FG2", { 31, 32, 33, 34 } },
+        { "FG3", { 35, 36, 37, 38 } },
+        { "FG4", { 39, 40, 41, 42 } }
     };
 }
 
@@ -277,34 +288,36 @@ void PatchBayComponent::paint(juce::Graphics& g)
 
     for (const auto& section : sourceSections)
     {
-        g.setColour(shellBlueDark().brighter(0.02f));
+        const auto isHub = section.name == "Seq/Delay" || section.name == "Keys";
+        g.setColour((isHub ? shellBlueDark().brighter(0.08f) : shellBlueDark().brighter(0.02f)));
         g.fillEllipse(section.bounds);
-        g.setColour(lineBlue().withAlpha(0.55f));
+        g.setColour((isHub ? accentMint() : lineBlue()).withAlpha(isHub ? 0.42f : 0.55f));
         g.drawEllipse(section.bounds, 1.0f);
-        g.setColour(accentMint().withAlpha(0.08f));
-        g.drawEllipse(section.bounds.reduced(6.0f), 0.8f);
+        g.setColour((isHub ? accentAmber() : accentMint()).withAlpha(isHub ? 0.14f : 0.08f));
+        g.drawEllipse(section.bounds.reduced(6.0f), isHub ? 1.1f : 0.8f);
         const auto titleBadge = section.bounds.withSizeKeepingCentre(section.bounds.getWidth() * 0.42f, 18.0f)
                                             .translated(0.0f, -section.bounds.getHeight() * 0.19f);
-        g.setColour(shellBlueDark().brighter(0.08f));
+        g.setColour((isHub ? shellBlueDark().brighter(0.1f) : shellBlueDark().brighter(0.08f)).withAlpha(0.96f));
         g.fillRoundedRectangle(titleBadge, 6.0f);
-        g.setColour(ink().withAlpha(0.82f));
+        g.setColour((isHub ? juce::Colours::white : ink()).withAlpha(isHub ? 0.9f : 0.82f));
         g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
         g.drawText(section.name, titleBadge.toNearestInt(), juce::Justification::centred);
     }
 
     for (const auto& section : destinationSections)
     {
-        g.setColour(shellBlueDark().brighter(0.02f));
+        const auto isHub = section.name == "Seq/Delay";
+        g.setColour((isHub ? shellBlueDark().brighter(0.08f) : shellBlueDark().brighter(0.02f)));
         g.fillEllipse(section.bounds);
-        g.setColour(lineBlue().withAlpha(0.55f));
+        g.setColour((isHub ? accentIce() : lineBlue()).withAlpha(isHub ? 0.42f : 0.55f));
         g.drawEllipse(section.bounds, 1.0f);
-        g.setColour(accentIce().withAlpha(0.08f));
-        g.drawEllipse(section.bounds.reduced(6.0f), 0.8f);
+        g.setColour((isHub ? accentAmber() : accentIce()).withAlpha(isHub ? 0.14f : 0.08f));
+        g.drawEllipse(section.bounds.reduced(6.0f), isHub ? 1.1f : 0.8f);
         const auto titleBadge = section.bounds.withSizeKeepingCentre(section.bounds.getWidth() * 0.42f, 18.0f)
                                             .translated(0.0f, -section.bounds.getHeight() * 0.19f);
-        g.setColour(shellBlueDark().brighter(0.08f));
+        g.setColour((isHub ? shellBlueDark().brighter(0.1f) : shellBlueDark().brighter(0.08f)).withAlpha(0.96f));
         g.fillRoundedRectangle(titleBadge, 6.0f);
-        g.setColour(ink().withAlpha(0.82f));
+        g.setColour((isHub ? juce::Colours::white : ink()).withAlpha(isHub ? 0.9f : 0.82f));
         g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
         g.drawText(section.name, titleBadge.toNearestInt(), juce::Justification::centred);
     }
@@ -543,30 +556,53 @@ void PatchBayComponent::rebuildPorts()
     const auto rightX = static_cast<float>(getWidth() - 152.0f);
     const auto gap = 16.0f;
 
-    auto layoutGroups = [groupsTop, groupsBottom, gap](const std::vector<PatchGroup>& groups,
-                                                       float sectionX,
-                                                       bool isSource,
-                                                       std::vector<Port>& ports,
-                                                       std::vector<Section>& sections,
-                                                       bool shouldSwap)
+    const auto patchCentreX = static_cast<float>(getWidth()) * 0.5f;
+    constexpr float centralHubDiameter = 98.0f;
+    constexpr float centralMiniDiameter = 72.0f;
+    const auto patchMidY = groupsTop + (groupsBottom - groupsTop) * 0.56f;
+
+    auto layoutGroups = [groupsTop, groupsBottom, gap, patchCentreX, patchMidY](const std::vector<PatchGroup>& groups,
+                                                                                 float sectionX,
+                                                                                 bool isSource,
+                                                                                 std::vector<Port>& ports,
+                                                                                 std::vector<Section>& sections,
+                                                                                 bool shouldSwap)
     {
         constexpr float sectionWidth = 124.0f;
         constexpr float labelDistance = 18.0f;
         constexpr float laneAngularOffset = 0.11f;
         float totalWeight = 0.0f;
         for (const auto& group : groups)
+        {
+            if ((isSource && (group.name == "Seq/Delay" || group.name == "Keys")) || (! isSource && group.name == "Seq/Delay"))
+                continue;
             totalWeight += static_cast<float>(group.indices.size()) * 1.55f + 1.3f;
+        }
 
         auto y = groupsTop;
-        const auto availableHeight = groupsBottom - groupsTop - gap * static_cast<float>(juce::jmax(0, static_cast<int>(groups.size()) - 1));
+        const auto reservedCentralHeight = isSource ? (centralHubDiameter + centralMiniDiameter + 34.0f) : (centralHubDiameter + 10.0f);
+        const auto normalGroupCount = std::count_if(groups.begin(), groups.end(), [isSource](const auto& group)
+        {
+            return ! ((isSource && (group.name == "Seq/Delay" || group.name == "Keys")) || (! isSource && group.name == "Seq/Delay"));
+        });
+        const auto availableHeight = (groupsBottom - groupsTop - reservedCentralHeight)
+                                   - gap * static_cast<float>(juce::jmax(0L, normalGroupCount - 1));
 
         for (const auto& group : groups)
         {
+            const auto isCentralSourceGroup = isSource && (group.name == "Seq/Delay" || group.name == "Keys");
+            const auto isCentralDestinationGroup = (! isSource) && group.name == "Seq/Delay";
+
+            if (isCentralSourceGroup || isCentralDestinationGroup)
+                continue;
+
             const auto weight = static_cast<float>(group.indices.size()) * 1.55f + 1.3f;
             const auto height = availableHeight * (weight / totalWeight) * 0.985f;
             const auto diameter = juce::jmin(sectionWidth, height);
             const auto xOffset = isSource ? 0.0f : sectionWidth - diameter;
-            juce::Rectangle<float> sectionBounds(sectionX + xOffset, y + (height - diameter) * 0.5f, diameter, diameter);
+            auto sectionLeft = sectionX + xOffset;
+
+            juce::Rectangle<float> sectionBounds(sectionLeft, y + (height - diameter) * 0.5f, diameter, diameter);
             sections.push_back({ group.name, sectionBounds, isSource });
 
             const auto centre = sectionBounds.getCentre();
@@ -631,6 +667,70 @@ void PatchBayComponent::rebuildPorts()
 
             y += height + gap;
         }
+
+        const auto addCentralGroup = [&](const juce::String& name, const std::vector<int>& indices, juce::Rectangle<float> sectionBounds)
+        {
+            sections.push_back({ name, sectionBounds, isSource });
+            const auto centre = sectionBounds.getCentre();
+            const auto diameter = sectionBounds.getWidth();
+            const auto portRadius = diameter * 0.42f;
+            const auto logicalCount = juce::jmax(1, static_cast<int>(indices.size()));
+
+            for (int i = 0; i < logicalCount; ++i)
+            {
+                const auto baseIndex = indices[static_cast<size_t>(i)];
+                const auto secondaryIndex = baseIndex + (isSource ? patchSourcePrimaryCount : patchDestinationPrimaryCount);
+                const auto baseAngle = -juce::MathConstants<float>::halfPi
+                                     + juce::MathConstants<float>::twoPi * (static_cast<float>(i) / static_cast<float>(logicalCount));
+                const auto angleA = baseAngle + (shouldSwap ? laneAngularOffset : -laneAngularOffset);
+                const auto angleB = baseAngle + (shouldSwap ? -laneAngularOffset : laneAngularOffset);
+                const auto pointForAngle = [centre, portRadius](float angle)
+                {
+                    return juce::Point<float>(centre.x + std::cos(angle) * portRadius,
+                                              centre.y + std::sin(angle) * portRadius);
+                };
+                const auto laneAPosition = pointForAngle(angleA);
+                const auto laneBPosition = pointForAngle(angleB);
+
+                ports[static_cast<size_t>(baseIndex)] = {
+                    isSource ? getPatchSourceName(static_cast<PatchSource>(baseIndex)) : getPatchDestinationName(static_cast<PatchDestination>(baseIndex)),
+                    laneAPosition,
+                    {},
+                    juce::Justification::centred,
+                    isSource ? sourceColourForIndex(baseIndex) : juce::Colour(0xffa9b49a),
+                    isSource,
+                    false,
+                    baseIndex
+                };
+
+                ports[static_cast<size_t>(secondaryIndex)] = {
+                    isSource ? getPatchSourceName(static_cast<PatchSource>(secondaryIndex)) : getPatchDestinationName(static_cast<PatchDestination>(secondaryIndex)),
+                    laneBPosition,
+                    {},
+                    juce::Justification::centred,
+                    isSource ? sourceColourForIndex(baseIndex) : juce::Colour(0xffa9b49a),
+                    isSource,
+                    true,
+                    secondaryIndex
+                };
+            }
+        };
+
+        if (isSource)
+        {
+            addCentralGroup("Seq/Delay",
+                            { 42, 43, 44, 45, 46, 47, 48 },
+                            { patchCentreX - centralHubDiameter * 0.5f, patchMidY - centralHubDiameter * 0.5f, centralHubDiameter, centralHubDiameter });
+            addCentralGroup("Keys",
+                            { 49, 50 },
+                            { patchCentreX - centralMiniDiameter * 0.5f, patchMidY + centralHubDiameter * 0.58f, centralMiniDiameter, centralMiniDiameter });
+        }
+        else
+        {
+            addCentralGroup("Seq/Delay",
+                            { 19, 20, 21, 22, 23, 24, 25, 26 },
+                            { patchCentreX - centralHubDiameter * 0.5f, patchMidY - centralHubDiameter * 1.18f, centralHubDiameter, centralHubDiameter });
+        }
     };
 
     layoutGroups(makeSourceGroups(), leftX, true, sourcePorts, sourceSections, swapLanes);
@@ -654,6 +754,9 @@ void PatchBayComponent::notifySelection()
 VariableBreakpointSynthAudioProcessorEditor::VariableBreakpointSynthAudioProcessorEditor(VariableBreakpointSynthAudioProcessor& p)
     : AudioProcessorEditor(&p), audioProcessor(p)
 {
+    setWantsKeyboardFocus(true);
+    setMouseClickGrabsKeyboardFocus(true);
+
     header.setText({}, juce::dontSendNotification);
     header.setJustificationType(juce::Justification::centredLeft);
     header.setFont(juce::FontOptions(24.0f, juce::Font::bold));
@@ -664,7 +767,9 @@ VariableBreakpointSynthAudioProcessorEditor::VariableBreakpointSynthAudioProcess
     synthViewButton.setClickingTogglesState(true);
     patchViewButton.setClickingTogglesState(true);
     synthViewButton.setToggleState(true, juce::dontSendNotification);
-    synthViewButton.onClick = [this] { setViewMode(ViewMode::synth); };
+    synthViewButton.setButtonText("Seq");
+    patchViewButton.setButtonText("Patch");
+    synthViewButton.onClick = [this] { setViewMode(ViewMode::sequencer); };
     patchViewButton.onClick = [this] { setViewMode(ViewMode::patch); };
     styleViewButton(synthViewButton);
     styleViewButton(patchViewButton);
@@ -727,12 +832,29 @@ VariableBreakpointSynthAudioProcessorEditor::VariableBreakpointSynthAudioProcess
     configureMainSlider(smooth2Slider, "Smooth 2");
     configureMainSlider(stepped1Slider, "Step 1");
     configureMainSlider(stepped2Slider, "Step 2");
+    configureMainSlider(seqRateSlider, "Seq Rate");
+    configureMainSlider(seqSpreadSlider, "Seq Spread");
+    configureMainSlider(seqLengthSlider, "Seq Length");
+    configureMainSlider(delayTimeSlider, "Delay Time");
+    configureMainSlider(delayFeedbackSlider, "Delay Fdbk");
+    configureMainSlider(delayMixSlider, "Delay Mix");
+    for (int i = 0; i < 8; ++i)
+    {
+        configureMainSlider(seqRowASliders[static_cast<size_t>(i)], "Row A " + juce::String(i + 1));
+        configureMainSlider(seqRowBSliders[static_cast<size_t>(i)], "Row B " + juce::String(i + 1));
+        seqGateButtons[static_cast<size_t>(i)].setButtonText("Gate " + juce::String(i + 1));
+        seqGateButtons[static_cast<size_t>(i)].setColour(juce::ToggleButton::textColourId, ink());
+        seqGateButtons[static_cast<size_t>(i)].setColour(juce::ToggleButton::tickColourId, accentMint());
+        seqGateButtons[static_cast<size_t>(i)].setColour(juce::ToggleButton::tickDisabledColourId, lineBlue());
+        addAndMakeVisible(seqGateButtons[static_cast<size_t>(i)]);
+    }
 
     shaperModeBox.addItemList({ "Soft Fold", "Hard Fold", "Rectify" }, 1);
     aggroModeBox.addItemList({ "Splat", "Diode", "Destroy" }, 1);
     auxOscModeBox.addItemList({ "Variable", "Pulse", "Folded", "Noise", "VCO" }, 1);
     clockRateBox.addItemList({ "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32" }, 1);
-    for (auto* box : { &shaperModeBox, &aggroModeBox, &auxOscModeBox, &clockRateBox })
+    seqModeBox.addItemList({ "Forward", "Pendulum", "Random" }, 1);
+    for (auto* box : { &shaperModeBox, &aggroModeBox, &auxOscModeBox, &clockRateBox, &seqModeBox })
     {
         box->setColour(juce::ComboBox::backgroundColourId, shellBlueDark().brighter(0.08f));
         box->setColour(juce::ComboBox::outlineColourId, accentMint().withAlpha(0.26f));
@@ -751,6 +873,7 @@ VariableBreakpointSynthAudioProcessorEditor::VariableBreakpointSynthAudioProcess
     for (auto* label : { &selectedSourceLabel, &selectedDestinationLabel, &presetLabel })
     {
         label->setColour(juce::Label::textColourId, ink());
+        label->setFont(juce::FontOptions(11.0f, label == &presetLabel ? juce::Font::bold : juce::Font::plain));
         addAndMakeVisible(*label);
     }
 
@@ -845,6 +968,20 @@ VariableBreakpointSynthAudioProcessorEditor::VariableBreakpointSynthAudioProcess
     smooth2Attachment = std::make_unique<SliderAttachment>(state, "smooth2Rate", smooth2Slider);
     stepped1Attachment = std::make_unique<SliderAttachment>(state, "stepped1Rate", stepped1Slider);
     stepped2Attachment = std::make_unique<SliderAttachment>(state, "stepped2Rate", stepped2Slider);
+    seqRateAttachment = std::make_unique<SliderAttachment>(state, "seqRate", seqRateSlider);
+    seqSpreadAttachment = std::make_unique<SliderAttachment>(state, "seqSpread", seqSpreadSlider);
+    seqLengthAttachment = std::make_unique<SliderAttachment>(state, "seqLength", seqLengthSlider);
+    seqModeAttachment = std::make_unique<ComboBoxAttachment>(state, "seqMode", seqModeBox);
+    delayTimeAttachment = std::make_unique<SliderAttachment>(state, "delayTime", delayTimeSlider);
+    delayFeedbackAttachment = std::make_unique<SliderAttachment>(state, "delayFeedback", delayFeedbackSlider);
+    delayMixAttachment = std::make_unique<SliderAttachment>(state, "delayMix", delayMixSlider);
+    for (int i = 0; i < 8; ++i)
+    {
+        const auto idx = static_cast<size_t>(i);
+        seqRowAAttachments[idx] = std::make_unique<SliderAttachment>(state, "seqA" + juce::String(i + 1), seqRowASliders[idx]);
+        seqRowBAttachments[idx] = std::make_unique<SliderAttachment>(state, "seqB" + juce::String(i + 1), seqRowBSliders[idx]);
+        seqGateAttachments[idx] = std::make_unique<ButtonAttachment>(state, "seqGate" + juce::String(i + 1), seqGateButtons[idx]);
+    }
 
     for (int i = 0; i < 4; ++i)
     {
@@ -866,41 +1003,56 @@ void VariableBreakpointSynthAudioProcessorEditor::paint(juce::Graphics& g)
     g.setColour(juce::Colours::white.withAlpha(0.02f));
     g.drawLine(20.0f, 44.0f, static_cast<float>(getWidth() - 20), 44.0f, 1.0f);
     drawModuleFrame(g, patchToolCardBounds.toFloat(), "Controls");
-    drawModuleFrame(g, patchCardBounds.toFloat(), "Patch");
+    drawModuleFrame(g, patchCardBounds.toFloat(), currentViewMode == ViewMode::patch ? "Patch" : "Sequencer");
     g.setColour(shellBlueDark().withAlpha(0.26f));
     g.fillRoundedRectangle(patchToolCardBounds.toFloat().reduced(6.0f), 10.0f);
     g.setColour(shellBlueDark().withAlpha(0.16f));
     g.fillRoundedRectangle(patchCardBounds.toFloat().reduced(6.0f), 10.0f);
+    g.setColour(accentMint().withAlpha(0.08f));
+    g.drawLine(static_cast<float>(patchToolCardBounds.getX() + 12), static_cast<float>(patchToolCardBounds.getY() + 36),
+               static_cast<float>(patchToolCardBounds.getRight() - 12), static_cast<float>(patchToolCardBounds.getY() + 36), 1.0f);
+
+    if (currentViewMode == ViewMode::sequencer)
+    {
+        drawSequencerCard(g, sequencerHeaderBounds.toFloat(), "Clock / Structure");
+        drawSequencerCard(g, sequencerRowABounds.toFloat(), "Pitch Row A");
+        drawSequencerCard(g, sequencerGateBounds.toFloat(), "Gate Pattern");
+        drawSequencerCard(g, sequencerRowBBounds.toFloat(), "Mod Row B");
+    }
 
     g.setFont(juce::FontOptions(10.0f, juce::Font::plain));
     g.setColour(ink().withAlpha(0.82f));
-    for (auto* box : { &auxOscModeBox, &clockRateBox, &shaperModeBox, &aggroModeBox })
+    for (auto* box : { &auxOscModeBox, &clockRateBox, &shaperModeBox, &aggroModeBox, &seqModeBox })
     {
         if (box->isVisible())
         {
             const auto label = box == &auxOscModeBox ? "Aux Mode"
                               : box == &clockRateBox ? "Clock"
                               : box == &shaperModeBox ? "Shape Mode"
-                              : "Aggro Mode";
+                              : box == &aggroModeBox ? "Aggro Mode"
+                              : "Seq Mode";
             g.drawFittedText(label, box->getBounds().translated(0, -12), juce::Justification::centred, 1);
         }
     }
 
     g.setFont(juce::FontOptions(9.5f, juce::Font::plain));
     g.setColour(ink().withAlpha(0.66f));
-    const std::array<juce::Slider*, 27> sliders {
+    const std::vector<juce::Slider*> sliders {
         &gainSlider, &filterSlider, &ntoShapeSlider, &aggroMixSlider, &mixSlider, &detuneSlider, &ntoFineSlider, &ntoSlopeSlider, &noiseMixSlider,
         &auxTuneSlider, &auxFineSlider, &auxShapeSlider, &auxFmSlider, &clockSwingSlider,
         &resonanceSlider, &driveSlider, &pingSlider, &shaperDriveSlider, &shaperBiasSlider, &shaperMixSlider,
-        &aggroDriveSlider, &aggroBiasSlider, &ring1Slider, &ring2Slider, &smooth1Slider, &smooth2Slider, &stepped1Slider
+        &aggroDriveSlider, &aggroBiasSlider, &ring1Slider, &ring2Slider, &smooth1Slider, &smooth2Slider, &stepped1Slider,
+        &stepped2Slider, &seqRateSlider, &seqSpreadSlider, &seqLengthSlider, &delayTimeSlider, &delayFeedbackSlider,
+        &seqRowASliders[0], &seqRowASliders[1], &seqRowASliders[2], &seqRowASliders[3], &seqRowASliders[4], &seqRowASliders[5], &seqRowASliders[6], &seqRowASliders[7],
+        &seqRowBSliders[0], &seqRowBSliders[1], &seqRowBSliders[2], &seqRowBSliders[3], &seqRowBSliders[4], &seqRowBSliders[5], &seqRowBSliders[6], &seqRowBSliders[7]
     };
     for (auto* slider : sliders)
     {
         if (slider->isVisible())
             g.drawText(slider->getName(), slider->getX(), slider->getY() - 11, slider->getWidth(), 10, juce::Justification::left);
     }
-    if (stepped2Slider.isVisible())
-        g.drawText(stepped2Slider.getName(), stepped2Slider.getX(), stepped2Slider.getY() - 11, stepped2Slider.getWidth(), 10, juce::Justification::left);
+    if (delayMixSlider.isVisible())
+        g.drawText(delayMixSlider.getName(), delayMixSlider.getX(), delayMixSlider.getY() - 11, delayMixSlider.getWidth(), 10, juce::Justification::left);
 }
 
 void VariableBreakpointSynthAudioProcessorEditor::resized()
@@ -919,11 +1071,16 @@ void VariableBreakpointSynthAudioProcessorEditor::resized()
                           &auxTuneSlider, &auxFineSlider, &auxShapeSlider, &auxFmSlider, &clockSwingSlider,
                           &resonanceSlider, &driveSlider, &pingSlider, &shaperDriveSlider, &shaperBiasSlider,
                           &aggroDriveSlider, &aggroBiasSlider, &ring1Slider, &ring2Slider, &smooth1Slider,
-                          &smooth2Slider, &stepped1Slider, &stepped2Slider })
+                          &smooth2Slider, &stepped1Slider, &stepped2Slider, &seqRateSlider, &seqSpreadSlider, &seqLengthSlider,
+                          &delayTimeSlider, &delayFeedbackSlider, &delayMixSlider,
+                          &seqRowASliders[0], &seqRowASliders[1], &seqRowASliders[2], &seqRowASliders[3], &seqRowASliders[4], &seqRowASliders[5], &seqRowASliders[6], &seqRowASliders[7],
+                          &seqRowBSliders[0], &seqRowBSliders[1], &seqRowBSliders[2], &seqRowBSliders[3], &seqRowBSliders[4], &seqRowBSliders[5], &seqRowBSliders[6], &seqRowBSliders[7] })
         hideComponent(*slider);
-    for (auto* box : { &auxOscModeBox, &clockRateBox, &shaperModeBox, &aggroModeBox })
+    for (auto* box : { &auxOscModeBox, &clockRateBox, &shaperModeBox, &aggroModeBox, &seqModeBox })
         hideComponent(*box);
     for (auto* button : { &fg1Button, &fg2Button, &fg3Button, &fg4Button })
+        hideComponent(*button);
+    for (auto* button : { &seqGateButtons[0], &seqGateButtons[1], &seqGateButtons[2], &seqGateButtons[3], &seqGateButtons[4], &seqGateButtons[5], &seqGateButtons[6], &seqGateButtons[7] })
         hideComponent(*button);
     for (const auto& panel : panels)
         if (panel != nullptr)
@@ -945,6 +1102,7 @@ void VariableBreakpointSynthAudioProcessorEditor::resized()
     patchArea.removeFromRight(10);
     patchCardBounds = patchArea.expanded(4, 4);
     patchBay.setBounds(patchArea);
+    sequencerMainBounds = patchArea;
 
     patchToolCardBounds = patchSidebar.expanded(4, 4);
     auto side = patchSidebar.reduced(14, 14);
@@ -998,6 +1156,13 @@ void VariableBreakpointSynthAudioProcessorEditor::resized()
 
     if (currentViewMode == ViewMode::patch)
     {
+        patchBay.setVisible(true);
+        selectedSourceLabel.setVisible(true);
+        selectedDestinationLabel.setVisible(true);
+        patchAmountLabel.setVisible(true);
+        patchAmountSlider.setVisible(true);
+        removeCableButton.setVisible(true);
+        swapLanesButton.setVisible(true);
         if (currentSynthSection == SynthSection::voice)
         {
             for (auto* slider : { &gainSlider, &filterSlider, &mixSlider, &detuneSlider, &ntoFineSlider, &ntoShapeSlider, &ntoSlopeSlider, &ntoFmSlider, &noiseMixSlider })
@@ -1019,7 +1184,8 @@ void VariableBreakpointSynthAudioProcessorEditor::resized()
         }
         else if (currentSynthSection == SynthSection::motion)
         {
-            for (auto* slider : { &ring1Slider, &ring2Slider, &smooth1Slider, &smooth2Slider, &stepped1Slider, &stepped2Slider })
+            for (auto* slider : { &ring1Slider, &ring2Slider, &smooth1Slider, &smooth2Slider, &stepped1Slider, &stepped2Slider,
+                                  &seqRateSlider, &seqSpreadSlider, &delayTimeSlider, &delayFeedbackSlider, &delayMixSlider })
                 placeSlider(*slider);
         }
         else
@@ -1035,6 +1201,87 @@ void VariableBreakpointSynthAudioProcessorEditor::resized()
                 panels[static_cast<size_t>(activeGeneratorPanel)]->setBounds(controlColumn);
         }
     }
+    else
+    {
+        patchBay.setVisible(false);
+        selectedSourceLabel.setVisible(false);
+        selectedDestinationLabel.setVisible(false);
+        patchAmountLabel.setVisible(false);
+        patchAmountSlider.setVisible(false);
+        removeCableButton.setVisible(false);
+        swapLanesButton.setVisible(false);
+        voiceSectionButton.setVisible(false);
+        auxSectionButton.setVisible(false);
+        shapeSectionButton.setVisible(false);
+        motionSectionButton.setVisible(false);
+        fgSectionButton.setVisible(false);
+
+        placeSlider(seqRateSlider);
+        placeSlider(seqSpreadSlider);
+        placeSlider(seqLengthSlider);
+        placeSlider(delayTimeSlider);
+        placeSlider(delayFeedbackSlider);
+        placeSlider(delayMixSlider);
+        placeCombo(seqModeBox);
+
+        auto main = sequencerMainBounds.reduced(18, 18);
+        sequencerHeaderBounds = main.removeFromTop(86);
+        main.removeFromTop(10);
+        sequencerRowABounds = main.removeFromTop(154);
+        main.removeFromTop(10);
+        sequencerGateBounds = main.removeFromTop(90);
+        main.removeFromTop(10);
+        sequencerRowBBounds = main.removeFromTop(154);
+
+        auto structure = sequencerHeaderBounds.reduced(18, 22);
+        auto structureLeft = structure.removeFromLeft(structure.getWidth() / 2);
+        tempoSyncButton.setBounds(structureLeft.removeFromTop(24));
+        structureLeft.removeFromTop(8);
+        ntoSyncButton.setBounds(structureLeft.removeFromTop(24));
+        clockRateBox.setBounds(structure.removeFromTop(24).removeFromLeft(150));
+        clockSwingSlider.setBounds(structure.removeFromTop(24));
+
+        auto rowABody = sequencerRowABounds.reduced(18, 28);
+        rowABody.removeFromTop(20);
+        auto rowAColumnWidth = rowABody.getWidth() / 4;
+        for (int i = 0; i < 8; ++i)
+        {
+            auto cell = juce::Rectangle<int>(rowABody.getX() + (i % 4) * rowAColumnWidth,
+                                             rowABody.getY() + (i / 4) * 54,
+                                             rowAColumnWidth,
+                                             44).reduced(6, 0);
+            seqRowASliders[static_cast<size_t>(i)].setBounds(cell);
+        }
+
+        auto gateBody = sequencerGateBounds.reduced(18, 24);
+        gateBody.removeFromTop(18);
+        const auto gateWidth = gateBody.getWidth() / 8;
+        for (int i = 0; i < 8; ++i)
+            seqGateButtons[static_cast<size_t>(i)].setBounds(gateBody.removeFromLeft(gateWidth).reduced(6, 0));
+
+        auto rowBBody = sequencerRowBBounds.reduced(18, 28);
+        rowBBody.removeFromTop(20);
+        auto rowBColumnWidth = rowBBody.getWidth() / 4;
+        for (int i = 0; i < 8; ++i)
+        {
+            auto cell = juce::Rectangle<int>(rowBBody.getX() + (i % 4) * rowBColumnWidth,
+                                             rowBBody.getY() + (i / 4) * 54,
+                                             rowBColumnWidth,
+                                             44).reduced(6, 0);
+            seqRowBSliders[static_cast<size_t>(i)].setBounds(cell);
+        }
+    }
+}
+
+bool VariableBreakpointSynthAudioProcessorEditor::keyPressed(const juce::KeyPress& key)
+{
+    if (key == juce::KeyPress::tabKey)
+    {
+        setViewMode(currentViewMode == ViewMode::patch ? ViewMode::sequencer : ViewMode::patch);
+        return true;
+    }
+
+    return juce::AudioProcessorEditor::keyPressed(key);
 }
 
 void VariableBreakpointSynthAudioProcessorEditor::configureMainSlider(juce::Slider& slider, const juce::String& name)
@@ -1072,37 +1319,44 @@ void VariableBreakpointSynthAudioProcessorEditor::syncPatchSelectionLabels()
 void VariableBreakpointSynthAudioProcessorEditor::setViewMode(ViewMode newMode)
 {
     currentViewMode = newMode;
-    const auto showSynth = currentViewMode == ViewMode::synth;
+    const auto showSequencer = currentViewMode == ViewMode::sequencer;
 
-    const std::array<juce::Component*, 49> synthComponents {
+    const std::vector<juce::Component*> patchComponents {
         &gainSlider, &mixSlider, &detuneSlider, &ntoFineSlider, &ntoShapeSlider, &ntoSlopeSlider, &ntoFmSlider, &noiseMixSlider,
         &auxTuneSlider, &auxFineSlider, &auxShapeSlider, &auxFmSlider, &clockSwingSlider, &filterSlider, &resonanceSlider, &driveSlider, &pingSlider,
         &shaperDriveSlider, &shaperBiasSlider, &shaperMixSlider, &aggroDriveSlider, &aggroBiasSlider, &aggroMixSlider,
         &shaperModeBox, &aggroModeBox, &auxOscModeBox, &clockRateBox,
         &tempoSyncButton, &ntoSyncButton, &ring1Slider, &ring2Slider, &smooth1Slider, &smooth2Slider, &stepped1Slider, &stepped2Slider,
+        &seqRateSlider, &seqSpreadSlider, &delayTimeSlider, &delayFeedbackSlider, &delayMixSlider,
+        &seqLengthSlider, &seqModeBox,
+        &seqRowASliders[0], &seqRowASliders[1], &seqRowASliders[2], &seqRowASliders[3], &seqRowASliders[4], &seqRowASliders[5], &seqRowASliders[6], &seqRowASliders[7],
+        &seqRowBSliders[0], &seqRowBSliders[1], &seqRowBSliders[2], &seqRowBSliders[3], &seqRowBSliders[4], &seqRowBSliders[5], &seqRowBSliders[6], &seqRowBSliders[7],
+        &seqGateButtons[0], &seqGateButtons[1], &seqGateButtons[2], &seqGateButtons[3], &seqGateButtons[4], &seqGateButtons[5], &seqGateButtons[6], &seqGateButtons[7],
         &voiceSectionButton, &auxSectionButton, &shapeSectionButton, &motionSectionButton, &fgSectionButton,
         &fg1Button, &fg2Button, &fg3Button, &fg4Button,
         panels[0].get(), panels[1].get(), panels[2].get(), panels[3].get()
     };
 
-    for (auto* component : synthComponents)
+    for (auto* component : patchComponents)
     {
         if (component != nullptr)
             component->setVisible(true);
     }
 
-    patchAmountLabel.setVisible(! showSynth);
-    patchAmountSlider.setVisible(! showSynth);
-    selectedSourceLabel.setVisible(! showSynth);
-    selectedDestinationLabel.setVisible(! showSynth);
-    presetLabel.setVisible(! showSynth);
-    presetBox.setVisible(! showSynth);
-    removeCableButton.setVisible(! showSynth);
-    patchBay.setVisible(! showSynth);
+    presetLabel.setVisible(true);
+    presetBox.setVisible(true);
+    patchAmountLabel.setVisible(! showSequencer);
+    patchAmountSlider.setVisible(! showSequencer);
+    selectedSourceLabel.setVisible(! showSequencer);
+    selectedDestinationLabel.setVisible(! showSequencer);
+    removeCableButton.setVisible(! showSequencer);
+    swapLanesButton.setVisible(! showSequencer);
+    patchBay.setVisible(! showSequencer);
 
-    synthViewButton.setToggleState(showSynth, juce::dontSendNotification);
-    patchViewButton.setToggleState(! showSynth, juce::dontSendNotification);
+    synthViewButton.setToggleState(showSequencer, juce::dontSendNotification);
+    patchViewButton.setToggleState(! showSequencer, juce::dontSendNotification);
     resized();
+    repaint();
 }
 
 void VariableBreakpointSynthAudioProcessorEditor::setSynthSection(SynthSection newSection)
@@ -1124,11 +1378,11 @@ void VariableBreakpointSynthAudioProcessorEditor::setSynthSection(SynthSection n
 
 void VariableBreakpointSynthAudioProcessorEditor::styleViewButton(juce::TextButton& button)
 {
-    button.setColour(juce::TextButton::buttonColourId, shellBlueDark().brighter(0.08f));
-    button.setColour(juce::TextButton::buttonOnColourId, accentMint().withAlpha(0.18f));
+    button.setColour(juce::TextButton::buttonColourId, shellBlueDark().brighter(0.04f));
+    button.setColour(juce::TextButton::buttonOnColourId, accentMint().withAlpha(0.14f));
     button.setColour(juce::TextButton::textColourOffId, ink().withAlpha(0.8f));
     button.setColour(juce::TextButton::textColourOnId, juce::Colours::white.withAlpha(0.96f));
-    button.setConnectedEdges(juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
+    button.setConnectedEdges({});
 }
 
 void VariableBreakpointSynthAudioProcessorEditor::timerCallback()

@@ -46,6 +46,13 @@ enum class PatchSource : int
     ring1,
     ring2,
     waveshaper,
+    seqPitch,
+    seqGate,
+    seqStep,
+    seqRowB,
+    seqClockOut,
+    seqEoc,
+    delayOut,
     velocity,
     keytrack,
     countBase,
@@ -73,6 +80,14 @@ enum class PatchDestination : int
     smooth2Rate,
     stepped1Rate,
     stepped2Rate,
+    seqRate,
+    seqSpread,
+    seqReset,
+    seqDirection,
+    seqLength,
+    delayTime,
+    delayFeedback,
+    delayMix,
     fg1Trigger,
     fg1Rise,
     fg1Fall,
@@ -207,6 +222,13 @@ inline juce::String getPatchSourceName(PatchSource source)
         case PatchSource::ring1: return "RING 1";
         case PatchSource::ring2: return "RING 2";
         case PatchSource::waveshaper: return "SHAPER";
+        case PatchSource::seqPitch: return "SEQ PITCH";
+        case PatchSource::seqGate: return "SEQ GATE";
+        case PatchSource::seqStep: return "SEQ STEP";
+        case PatchSource::seqRowB: return "SEQ ROW B";
+        case PatchSource::seqClockOut: return "SEQ CLOCK";
+        case PatchSource::seqEoc: return "SEQ EOC";
+        case PatchSource::delayOut: return "DELAY OUT";
         case PatchSource::velocity: return "VELOCITY";
         case PatchSource::keytrack: return "KEYTRACK";
         case PatchSource::countBase:
@@ -242,6 +264,14 @@ inline juce::String getPatchDestinationName(PatchDestination destination)
         case PatchDestination::smooth2Rate: return "SMOOTH 2 RATE";
         case PatchDestination::stepped1Rate: return "STEPPED 1 RATE";
         case PatchDestination::stepped2Rate: return "STEPPED 2 RATE";
+        case PatchDestination::seqRate: return "SEQ RATE";
+        case PatchDestination::seqSpread: return "SEQ SPREAD";
+        case PatchDestination::seqReset: return "SEQ RESET";
+        case PatchDestination::seqDirection: return "SEQ DIR";
+        case PatchDestination::seqLength: return "SEQ LENGTH";
+        case PatchDestination::delayTime: return "DELAY TIME";
+        case PatchDestination::delayFeedback: return "DELAY FEEDBACK";
+        case PatchDestination::delayMix: return "DELAY MIX";
         case PatchDestination::fg1Trigger: return "FG1 TRIG";
         case PatchDestination::fg1Rise: return "FG1 RISE";
         case PatchDestination::fg1Fall: return "FG1 FALL";

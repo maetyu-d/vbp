@@ -59,6 +59,9 @@ bool isPulseLikeSource(PatchSource source)
         case PatchSource::clockDiv2:
         case PatchSource::clockDiv4:
         case PatchSource::burst:
+        case PatchSource::seqGate:
+        case PatchSource::seqClockOut:
+        case PatchSource::seqEoc:
             return true;
 
         default:
@@ -128,6 +131,9 @@ void SynthVoice::prepare(const juce::dsp::ProcessSpec& spec)
     visualDecimationCounter = 0;
     random.setSeedRandomly();
     ampEnvelope.setSampleRate(sampleRate);
+    delayBuffer.assign(static_cast<size_t>(juce::jmax(2048.0, sampleRate * 2.5)), 0.0f);
+    delayWritePosition = 0;
+    delayState = 0.0f;
 
     for (int i = 0; i < static_cast<int>(generators.size()); ++i)
         generators[static_cast<size_t>(i)].prepare(sampleRate);
@@ -186,6 +192,15 @@ void SynthVoice::startNote(int midiNoteNumber, float velocity, juce::Synthesiser
     burstStepsRemaining = 0;
     burstIntervalSamples = 0;
     burstCountdownSamples = 0;
+    seqPhase = 0.0;
+    seqIndex = 0;
+    seqTravelDirection = 1;
+    seqGateSamples = 0;
+    seqClockPulseSamples = 0;
+    seqEocPulseSamples = 0;
+    previousSeqResetInput = 0.0f;
+    delayWritePosition = 0;
+    delayState = 0.0f;
     noiseState = 0.0f;
     lp = 0.0f;
     bp = 0.0f;
@@ -273,12 +288,24 @@ void SynthVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int sta
     const auto smooth2BaseSlew = getParameter(smooth2Slew, 0.22f);
     const auto stepped1BaseRate = getParameter(stepped1Rate, 2.0f);
     const auto stepped2BaseRate = getParameter(stepped2Rate, 5.0f);
+    const auto seqLengthBase = juce::jlimit(1, 8, static_cast<int>(std::lround(getParameter(seqLength, 8.0f))));
+    const auto seqModeBase = juce::jlimit(0, 2, static_cast<int>(std::lround(getParameter(seqMode, 0.0f))));
     const auto noiseMixBase = getParameter(noiseMix, 0.0f);
     const auto clockRateIndex = juce::jlimit(0, static_cast<int>(clockPulsesPerBeat.size()) - 1, static_cast<int>(std::lround(getParameter(clockRate, 3.0f))));
     const auto clockSwingAmount = juce::jlimit(0.0f, 0.45f, getParameter(clockSwing, 0.0f));
     const auto tempoSyncEnabled = getParameter(tempoSync, 1.0f) > 0.5f;
     const auto blockBpm = transportState != nullptr ? juce::jlimit(20.0f, 300.0f, transportState->bpm.load(std::memory_order_relaxed)) : 120.0f;
     const auto blockBeatsPerSecond = blockBpm / 60.0f;
+    std::array<float, 8> seqRowAValues {};
+    std::array<float, 8> seqRowBValues {};
+    std::array<float, 8> seqGatePattern {};
+
+    for (int i = 0; i < 8; ++i)
+    {
+        seqRowAValues[static_cast<size_t>(i)] = getParameter(static_cast<ParamIndex>(seqA1 + i), 0.0f);
+        seqRowBValues[static_cast<size_t>(i)] = getParameter(static_cast<ParamIndex>(seqB1 + i), 0.0f);
+        seqGatePattern[static_cast<size_t>(i)] = getParameter(static_cast<ParamIndex>(seqGate1 + i), 1.0f);
+    }
 
     for (int i = 0; i < static_cast<int>(generators.size()); ++i)
         generators[static_cast<size_t>(i)].setSettings(loadGeneratorSettings(i));
@@ -364,6 +391,11 @@ void SynthVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int sta
         const auto smooth2RateCv = mergedDestinations[static_cast<size_t>(PatchDestination::smooth2Rate)];
         const auto stepped1RateCv = mergedDestinations[static_cast<size_t>(PatchDestination::stepped1Rate)];
         const auto stepped2RateCv = mergedDestinations[static_cast<size_t>(PatchDestination::stepped2Rate)];
+        const auto seqRateCv = mergedDestinations[static_cast<size_t>(PatchDestination::seqRate)];
+        const auto seqSpreadCv = mergedDestinations[static_cast<size_t>(PatchDestination::seqSpread)];
+        const auto seqResetCv = mergedDestinations[static_cast<size_t>(PatchDestination::seqReset)];
+        const auto seqDirectionCv = mergedDestinations[static_cast<size_t>(PatchDestination::seqDirection)];
+        const auto seqLengthCv = mergedDestinations[static_cast<size_t>(PatchDestination::seqLength)];
         const auto syncRate = [tempoSyncEnabled, blockBeatsPerSecond](float freeRateHz) noexcept
         {
             if (! tempoSyncEnabled)
@@ -393,13 +425,89 @@ void SynthVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int sta
                                                          smooth2BaseSlew);
         const auto stepped1 = steppedGenerators[0].process(syncRate(rateFromCv(stepped1BaseRate, stepped1RateCv)));
         const auto stepped2 = steppedGenerators[1].process(syncRate(rateFromCv(stepped2BaseRate, stepped2RateCv)));
+        const auto seqLengthValue = juce::jlimit(1, 8, static_cast<int>(std::lround(static_cast<float>(seqLengthBase) + seqLengthCv * 3.0f)));
+        const auto seqResetTrigger = seqResetCv > 0.4f && previousSeqResetInput <= 0.4f;
+        previousSeqResetInput = seqResetCv;
+        if (seqResetTrigger)
+        {
+            seqIndex = 0;
+            seqTravelDirection = 1;
+            seqGateSamples = 6;
+            seqClockPulseSamples = 10;
+        }
+
+        const auto seqRateHz = syncRate(rateFromCv(getParameter(seqRate, 0.4f), seqRateCv));
+        seqPhase += seqRateHz / sampleRate;
+        if (seqPhase >= 1.0)
+        {
+            seqPhase -= 1.0;
+            const auto forcedDirection = seqDirectionCv > 0.2f ? 1 : (seqDirectionCv < -0.2f ? -1 : 0);
+            if (seqModeBase == 2)
+            {
+                seqIndex = random.nextInt(seqLengthValue);
+                if (seqIndex == 0)
+                    seqEocPulseSamples = 10;
+            }
+            else if (seqModeBase == 1)
+            {
+                auto direction = forcedDirection != 0 ? forcedDirection : seqTravelDirection;
+                auto nextIndex = seqIndex + direction;
+                if (nextIndex >= seqLengthValue || nextIndex < 0)
+                {
+                    seqTravelDirection = -direction;
+                    direction = seqTravelDirection;
+                    nextIndex = juce::jlimit(0, seqLengthValue - 1, seqIndex + direction);
+                    seqEocPulseSamples = 10;
+                }
+                seqIndex = nextIndex;
+            }
+            else
+            {
+                const auto direction = forcedDirection != 0 ? forcedDirection : 1;
+                auto nextIndex = seqIndex + direction;
+                if (nextIndex >= seqLengthValue)
+                {
+                    nextIndex = 0;
+                    seqEocPulseSamples = 10;
+                }
+                else if (nextIndex < 0)
+                {
+                    nextIndex = seqLengthValue - 1;
+                    seqEocPulseSamples = 10;
+                }
+                seqIndex = nextIndex;
+            }
+
+            if (seqGatePattern[static_cast<size_t>(seqIndex)] > 0.5f)
+                seqGateSamples = 24;
+            seqClockPulseSamples = 10;
+        }
+        const auto seqSpreadAmount = juce::jlimit(0.0f, 1.0f, getParameter(SynthVoice::seqSpread, 0.28f) + seqSpreadCv * 0.25f);
+        const auto seqPitch = seqRowAValues[static_cast<size_t>(seqIndex)] * seqSpreadAmount;
+        const auto seqRowB = seqRowBValues[static_cast<size_t>(seqIndex)];
+        const auto seqGate = seqGateSamples > 0 ? 1.0f : 0.0f;
+        if (seqGateSamples > 0)
+            --seqGateSamples;
+        const auto seqClock = seqClockPulseSamples > 0 ? 1.0f : 0.0f;
+        const auto seqEoc = seqEocPulseSamples > 0 ? 1.0f : 0.0f;
+        if (seqClockPulseSamples > 0)
+            --seqClockPulseSamples;
+        if (seqEocPulseSamples > 0)
+            --seqEocPulseSamples;
+        const auto seqStep = juce::jmap(static_cast<float>(seqIndex), 0.0f, static_cast<float>(juce::jmax(1, seqLengthValue - 1)), -1.0f, 1.0f);
 
         updateSourceValue(PatchSource::smooth1, smooth1);
         updateSourceValue(PatchSource::smooth2, smooth2);
         updateSourceValue(PatchSource::stepped1, stepped1);
         updateSourceValue(PatchSource::stepped2, stepped2);
+        updateSourceValue(PatchSource::seqPitch, seqPitch);
+        updateSourceValue(PatchSource::seqGate, seqGate);
+        updateSourceValue(PatchSource::seqStep, seqStep);
+        updateSourceValue(PatchSource::seqRowB, seqRowB);
+        updateSourceValue(PatchSource::seqClockOut, seqClock);
+        updateSourceValue(PatchSource::seqEoc, seqEoc);
 
-        const auto pitchCv = sanitizeControl(mergedDestinations[static_cast<size_t>(PatchDestination::oscPitch)] + generatorOutputs[1].normal * 0.18f, 0.0f, -4.0f, 4.0f);
+        const auto pitchCv = sanitizeControl(mergedDestinations[static_cast<size_t>(PatchDestination::oscPitch)] + generatorOutputs[1].normal * 0.18f + seqPitch, 0.0f, -4.0f, 4.0f);
         const auto shapeCv = sanitizeControl(mergedDestinations[static_cast<size_t>(PatchDestination::oscShape)] + generatorOutputs[3].normal * 0.25f, 0.0f, -2.0f, 2.0f);
         const auto harmonic = juce::jlimit(0.0f, 1.0f, ntoShapeBase + shapeCv * 0.5f);
         const auto slope = juce::jlimit(-1.0f, 1.0f, ntoSlopeBase + generatorOutputs[2].normal * 0.18f);
@@ -498,6 +606,23 @@ void SynthVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int sta
 
         const auto ampCv = juce::jlimit(0.0f, 1.5f, 0.25f + mergedDestinations[static_cast<size_t>(PatchDestination::ampLevel)] + generatorOutputs[0].normal);
         auto value = sanitizeSample(filtered * ampEnvelope.getNextSample() * ampCv * gain);
+        if (! delayBuffer.empty())
+        {
+            const auto delayTimeCv = mergedDestinations[static_cast<size_t>(PatchDestination::delayTime)];
+            const auto delayFeedbackCv = mergedDestinations[static_cast<size_t>(PatchDestination::delayFeedback)];
+            const auto delayMixCv = mergedDestinations[static_cast<size_t>(PatchDestination::delayMix)];
+            const auto delaySeconds = juce::jlimit(0.01f, 1.5f, getParameter(delayTime, 0.28f) * std::pow(2.0f, juce::jlimit(-2.0f, 2.0f, delayTimeCv * 1.5f)));
+            const auto delaySamples = juce::jlimit(1, static_cast<int>(delayBuffer.size()) - 1, static_cast<int>(delaySeconds * sampleRate));
+            const auto readIndex = (delayWritePosition - delaySamples + static_cast<int>(delayBuffer.size())) % static_cast<int>(delayBuffer.size());
+            const auto delayed = delayBuffer[static_cast<size_t>(readIndex)];
+            const auto feedback = juce::jlimit(0.0f, 0.96f, getParameter(delayFeedback, 0.32f) + delayFeedbackCv * 0.25f);
+            const auto mix = juce::jlimit(0.0f, 1.0f, getParameter(delayMix, 0.18f) + delayMixCv * 0.35f);
+            delayState += (delayed - delayState) * 0.18f;
+            delayBuffer[static_cast<size_t>(delayWritePosition)] = sanitizeSample(value + delayState * feedback);
+            delayWritePosition = (delayWritePosition + 1) % static_cast<int>(delayBuffer.size());
+            updateSourceValue(PatchSource::delayOut, delayState);
+            value = sanitizeSample(juce::jmap(mix, value, delayState));
+        }
 
         for (int channel = 0; channel < outputBuffer.getNumChannels(); ++channel)
             outputBuffer.addSample(channel, startSample + sample, value);

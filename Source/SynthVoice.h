@@ -14,7 +14,7 @@ public:
 class SynthVoice : public juce::SynthesiserVoice
 {
 public:
-    static constexpr size_t numParameters = 67;
+    static constexpr size_t numParameters = 98;
     using ParameterMap = std::array<std::atomic<float>*, numParameters>;
 
     void prepare(const juce::dsp::ProcessSpec& spec);
@@ -72,6 +72,37 @@ private:
         smooth2Slew,
         stepped1Rate,
         stepped2Rate,
+        seqRate,
+        seqSpread,
+        seqLength,
+        seqMode,
+        delayTime,
+        delayFeedback,
+        delayMix,
+        seqA1,
+        seqA2,
+        seqA3,
+        seqA4,
+        seqA5,
+        seqA6,
+        seqA7,
+        seqA8,
+        seqB1,
+        seqB2,
+        seqB3,
+        seqB4,
+        seqB5,
+        seqB6,
+        seqB7,
+        seqB8,
+        seqGate1,
+        seqGate2,
+        seqGate3,
+        seqGate4,
+        seqGate5,
+        seqGate6,
+        seqGate7,
+        seqGate8,
         fg1Rise,
         fg1Fall,
         fg1Break,
@@ -155,6 +186,7 @@ private:
     int visualDecimationCounter = 0;
     std::array<SmoothGenerator, 2> smoothGenerators;
     std::array<SteppedGenerator, 2> steppedGenerators;
+    std::vector<float> delayBuffer;
 
     double sampleRate = 44100.0;
     float baseFrequencyHz = 220.0f;
@@ -176,6 +208,15 @@ private:
     int burstStepsRemaining = 0;
     int burstIntervalSamples = 0;
     int burstCountdownSamples = 0;
+    double seqPhase = 0.0;
+    int seqIndex = 0;
+    int seqTravelDirection = 1;
+    int seqGateSamples = 0;
+    int seqClockPulseSamples = 0;
+    int seqEocPulseSamples = 0;
+    float previousSeqResetInput = 0.0f;
+    int delayWritePosition = 0;
+    float delayState = 0.0f;
     float noiseState = 0.0f;
     float lp = 0.0f;
     float bp = 0.0f;
