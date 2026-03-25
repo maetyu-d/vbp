@@ -272,7 +272,9 @@ void SynthVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int sta
         return;
 
     const auto gain = juce::Decibels::decibelsToGain(getParameter(masterGain, -9.0f));
-    const auto cables = patchState != nullptr ? patchState->getCompiledPatches() : std::vector<DspPatchCable> {};
+    static const auto emptyCables = std::make_shared<const std::vector<DspPatchCable>>();
+    const auto cableSnapshot = patchState != nullptr ? patchState->getCompiledPatchesSnapshot() : emptyCables;
+    const auto& cables = *cableSnapshot;
     const auto detuneSemitones = getParameter(oscDetune, 7.0f);
     const auto fineSemitones = getParameter(ntoFine, 0.0f);
     const auto oscMixBase = getParameter(oscMix, 0.45f);
@@ -296,6 +298,8 @@ void SynthVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int sta
     const auto tempoSyncEnabled = getParameter(tempoSync, 1.0f) > 0.5f;
     const auto blockBpm = transportState != nullptr ? juce::jlimit(20.0f, 300.0f, transportState->bpm.load(std::memory_order_relaxed)) : 120.0f;
     const auto blockBeatsPerSecond = blockBpm / 60.0f;
+    const auto hasDelay = ! delayBuffer.empty();
+    const auto delayBufferSize = static_cast<int>(delayBuffer.size());
     std::array<float, 8> seqRowAValues {};
     std::array<float, 8> seqRowBValues {};
     std::array<float, 8> seqGatePattern {};
@@ -313,7 +317,7 @@ void SynthVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int sta
     for (int sample = 0; sample < numSamples; ++sample)
     {
         const auto mergedDestinations = buildMergedDestinationValues(cables);
-        const auto rawDestinationValuesNeeded = visualState != nullptr && ((visualDecimationCounter + 1) % 64) == 0;
+        const auto rawDestinationValuesNeeded = visualState != nullptr && (((visualDecimationCounter + 1) & 63) == 0);
         const std::array<float, patchDestinationCount>* rawDestinationPtr = nullptr;
         std::array<float, patchDestinationCount> rawDestinationValues;
         if (rawDestinationValuesNeeded)
@@ -606,20 +610,20 @@ void SynthVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int sta
 
         const auto ampCv = juce::jlimit(0.0f, 1.5f, 0.25f + mergedDestinations[static_cast<size_t>(PatchDestination::ampLevel)] + generatorOutputs[0].normal);
         auto value = sanitizeSample(filtered * ampEnvelope.getNextSample() * ampCv * gain);
-        if (! delayBuffer.empty())
+        if (hasDelay)
         {
             const auto delayTimeCv = mergedDestinations[static_cast<size_t>(PatchDestination::delayTime)];
             const auto delayFeedbackCv = mergedDestinations[static_cast<size_t>(PatchDestination::delayFeedback)];
             const auto delayMixCv = mergedDestinations[static_cast<size_t>(PatchDestination::delayMix)];
             const auto delaySeconds = juce::jlimit(0.01f, 1.5f, getParameter(delayTime, 0.28f) * std::pow(2.0f, juce::jlimit(-2.0f, 2.0f, delayTimeCv * 1.5f)));
-            const auto delaySamples = juce::jlimit(1, static_cast<int>(delayBuffer.size()) - 1, static_cast<int>(delaySeconds * sampleRate));
-            const auto readIndex = (delayWritePosition - delaySamples + static_cast<int>(delayBuffer.size())) % static_cast<int>(delayBuffer.size());
+            const auto delaySamples = juce::jlimit(1, delayBufferSize - 1, static_cast<int>(delaySeconds * sampleRate));
+            const auto readIndex = (delayWritePosition - delaySamples + delayBufferSize) % delayBufferSize;
             const auto delayed = delayBuffer[static_cast<size_t>(readIndex)];
             const auto feedback = juce::jlimit(0.0f, 0.96f, getParameter(delayFeedback, 0.32f) + delayFeedbackCv * 0.25f);
             const auto mix = juce::jlimit(0.0f, 1.0f, getParameter(delayMix, 0.18f) + delayMixCv * 0.35f);
             delayState += (delayed - delayState) * 0.18f;
             delayBuffer[static_cast<size_t>(delayWritePosition)] = sanitizeSample(value + delayState * feedback);
-            delayWritePosition = (delayWritePosition + 1) % static_cast<int>(delayBuffer.size());
+            delayWritePosition = (delayWritePosition + 1) % delayBufferSize;
             updateSourceValue(PatchSource::delayOut, delayState);
             value = sanitizeSample(juce::jmap(mix, value, delayState));
         }
@@ -627,7 +631,7 @@ void SynthVoice::renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int sta
         for (int channel = 0; channel < outputBuffer.getNumChannels(); ++channel)
             outputBuffer.addSample(channel, startSample + sample, value);
 
-        if (visualState != nullptr && (++visualDecimationCounter % 64) == 0)
+        if (visualState != nullptr && (((++visualDecimationCounter) & 63) == 0))
             pushVisualFrame(rawDestinationPtr);
         lastSourceValues = sourceValues;
     }

@@ -304,26 +304,27 @@ public:
         return patches;
     }
 
-    std::vector<DspPatchCable> getCompiledPatches() const
+    std::shared_ptr<const std::vector<DspPatchCable>> getCompiledPatchesSnapshot() const noexcept
     {
-        const juce::ScopedLock lock(guard);
-        return compiledPatches;
+        return std::atomic_load(&compiledPatchesSnapshot);
     }
 
     void setPatches(std::vector<PatchCable> newPatches)
     {
-        const juce::ScopedLock lock(guard);
-        compiledPatches.clear();
-        compiledPatches.reserve(newPatches.size());
+        std::vector<DspPatchCable> compiled;
+        compiled.reserve(newPatches.size());
         for (const auto& patch : newPatches)
-            compiledPatches.push_back(compilePatchCable(patch));
+            compiled.push_back(compilePatchCable(patch));
+
+        const juce::ScopedLock lock(guard);
         patches = std::move(newPatches);
+        std::atomic_store(&compiledPatchesSnapshot, std::make_shared<const std::vector<DspPatchCable>>(std::move(compiled)));
     }
 
 private:
     mutable juce::CriticalSection guard;
     std::vector<PatchCable> patches;
-    std::vector<DspPatchCable> compiledPatches;
+    std::shared_ptr<const std::vector<DspPatchCable>> compiledPatchesSnapshot { std::make_shared<const std::vector<DspPatchCable>>() };
 };
 
 class SharedVisualState
